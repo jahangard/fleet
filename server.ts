@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -17,11 +18,32 @@ import { radpooStore } from './server/radpooStore.ts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
+const BIND_HOST = process.env.FLEET_BIND_HOST?.trim() || '127.0.0.1';
+const ACCESS_USER = process.env.FLEET_ACCESS_USER;
+const ACCESS_PASSWORD = process.env.FLEET_ACCESS_PASSWORD;
 
 async function startServer() {
   const app = express();
 
   app.disable('x-powered-by');
+  const loopback = ['127.0.0.1', '::1', 'localhost'].includes(BIND_HOST);
+  if ((!loopback || ACCESS_USER || ACCESS_PASSWORD) && (!ACCESS_USER || !ACCESS_PASSWORD)) {
+    throw new Error('FLEET_ACCESS_USER and FLEET_ACCESS_PASSWORD are required for external binding or configured authentication.');
+  }
+  if (ACCESS_USER && ACCESS_PASSWORD) {
+    const digest = (s: string) => createHash('sha256').update(s).digest();
+    const expected = digest(`${ACCESS_USER}:${ACCESS_PASSWORD}`);
+    app.use((req, res, next) => {
+      const header = req.headers.authorization || '';
+      const supplied = header.startsWith('Basic ') ? Buffer.from(header.slice(6), 'base64').toString('utf8') : '';
+      if (!timingSafeEqual(digest(supplied), expected)) {
+        res.setHeader('WWW-Authenticate', 'Basic realm="Fleet"');
+        res.status(401).send('Authentication required'); return;
+      }
+      next();
+    });
+  }
+  app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
   app.use(express.json({ limit: '10mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -73,6 +95,12 @@ async function startServer() {
       ...result,
       state: radpooStore.getSanitizedState(),
     });
+  });
+
+  app.get('/api/radpoo/history/:vehicleId', (req, res) => {
+    const history = radpooStore.getHistory(req.params.vehicleId);
+    if (!history) { res.status(404).json({ message: 'خودرو یافت نشد.' }); return; }
+    res.json(history);
   });
 
   app.post('/api/radpoo/history/verify', async (req, res) => {
@@ -184,8 +212,8 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server listening on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, BIND_HOST, () => {
+    console.log(`Server listening on ${BIND_HOST}:${PORT}`);
     // Non-blocking startup probe if RADPOO credentials or gateway are configured
     void probeStartupConnection();
   });

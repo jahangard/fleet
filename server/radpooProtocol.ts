@@ -30,3 +30,27 @@ export function parseProviderTimestamp(value: string | null | undefined): number
   const parsed = Date.parse(normalized);
   return Number.isFinite(parsed) ? parsed : null;
 }
+
+/** Course over ground, not physical vehicle orientation. Never infer it from jitter or a long gap. */
+export function movementTransition(
+  previous: { lat: number | null; lng: number | null; dtTracker: string | null; locValid: boolean },
+  next: { lat: number | null; lng: number | null; dtTracker: string | null; locValid: boolean }
+): { courseDegrees: number | null; interpolate: boolean } {
+  const empty = { courseDegrees: null, interpolate: false };
+  if (!previous.locValid || !next.locValid || previous.lat === null || previous.lng === null ||
+      next.lat === null || next.lng === null) return empty;
+  const before = parseProviderTimestamp(previous.dtTracker);
+  const after = parseProviderTimestamp(next.dtTracker);
+  if (before === null || after === null || after <= before || after - before > 300_000) return empty;
+  const rad = Math.PI / 180;
+  const a = previous.lat * rad, b = next.lat * rad;
+  const dLat = b - a, dLon = (next.lng - previous.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a) * Math.cos(b) * Math.sin(dLon / 2) ** 2;
+  const distance = 6371000 * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, h))));
+  const kmh = distance / ((after - before) / 1000) * 3.6;
+  if (!Number.isFinite(distance) || kmh > 150) return empty;
+  if (distance < 5) return { courseDegrees: null, interpolate: false };
+  const y = Math.sin(dLon) * Math.cos(b);
+  const x = Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(dLon);
+  return { courseDegrees: (Math.atan2(y, x) / rad + 360) % 360, interpolate: true };
+}

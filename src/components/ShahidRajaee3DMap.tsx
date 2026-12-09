@@ -1924,7 +1924,7 @@ export const ShahidRajaee3DMap = forwardRef<
         rig.targetX = nextX;
         rig.targetZ = nextZ;
         rig.updateTime = now;
-        rig.updateDuration = 320;
+        rig.updateDuration = v.radpoo && (!v.radpoo.canInterpolate || v.radpoo.communicationInterrupted || v.radpoo.isHistoricalSnapshot) ? 0 : 320;
       }
 
       rig.targetYaw = headingToThreeYaw(v.headingDeg);

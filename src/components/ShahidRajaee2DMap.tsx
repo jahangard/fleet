@@ -936,7 +936,7 @@ export const ShahidRajaee2DMap = forwardRef<
           prevAnim.targetLat = v.lat;
           prevAnim.targetLng = v.lng;
           prevAnim.updatedAt = now;
-          prevAnim.durationMs = 320;
+          prevAnim.durationMs = v.radpoo && (!v.radpoo.canInterpolate || v.radpoo.communicationInterrupted || v.radpoo.isHistoricalSnapshot) ? 0 : 320;
         }
         prevAnim.targetHeading = v.headingDeg ?? 0;
       } else {

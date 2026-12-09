@@ -305,7 +305,7 @@ export async function syncFleetFromProvider(options?: {
           return [];
         }
         const parsed = parseLocationPayload(res.data, new Set(chunk), chunk.length === 1 ? chunk[0] : undefined);
-        if (!parsed.records.length) batchErrors++;
+        if (new Set(parsed.records.map(r => r.imei)).size < chunk.length) batchErrors++;
         return parsed.records;
       });
 
@@ -442,9 +442,10 @@ export async function verifyHistoryMessages(
   }
 
   const parsed = parseMessagesPayload(res.data, imei);
+  if (parsed.outcome === 'success_with_records' || parsed.outcome === 'success_empty') radpooStore.cacheHistory(imei, parsed.records, dtf, dtt);
   const msg =
     parsed.outcome === 'success_with_records'
-      ? `${parsed.records.length} رکورد تاریخی واقعی دریافت و تایید شد؛ شاخص‌های تاریخی فعال شدند.`
+      ? `${parsed.records.length} پیام تاریخی دریافت شد؛ از پرونده خودرو قابل مشاهده است. شاخص‌های تاریخی هنوز نیازمند محاسبه هستند.`
       : parsed.outcome === 'success_empty'
       ? `درخواست HTTP 200 برگرداند ولی هیچ رکوردی در بازه ${dtf} تا ${dtt} وجود نداشت.`
       : `وضعیت بازگشتی سرویس: ${parsed.outcome}`;
@@ -464,7 +465,7 @@ export async function verifyHistoryMessages(
     recordCount: parsed.records.length,
     lastTestedAt: new Date().toISOString(),
     lastMessage: msg,
-    kpisEnabled: parsed.outcome === 'success_with_records',
+    kpisEnabled: false,
   };
 
   return {
@@ -508,7 +509,7 @@ export function importSnapshotPayload(input: {
         parsedMsgs.records.length > 0
           ? `${parsedMsgs.records.length} رکورد پیام تاریخی از فایل اسنپ‌شات بارگذاری شد.`
           : 'فایل پیام تاریخی رکورد معتبری نداشت.',
-      kpisEnabled: parsedMsgs.records.length > 0,
+      kpisEnabled: false,
     };
     return {
       ok: true,

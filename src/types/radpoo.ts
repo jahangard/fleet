@@ -68,6 +68,8 @@ export interface SanitizedVehicleRecord {
   dtTracker: string | null;
   dtServer: string | null;
   freshnessSeconds: number | null;
+  courseDegrees?: number | null;
+  canInterpolate?: boolean;
   communicationInterrupted: boolean;
   electrical: ElectricalDiagnostics;
   unsupported: {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { locationCommand, historyCommand, radpooUrl, parseProviderTimestamp } from '../server/radpooProtocol.ts';
+import { locationCommand, historyCommand, radpooUrl, parseProviderTimestamp, movementTransition } from '../server/radpooProtocol.ts';
 import { parseLocationPayload, parseMessagesPayload } from '../server/radpooParser.ts';
 
 // Synthetic fixtures only; no live data, credentials or network calls.
@@ -44,4 +44,16 @@ test('UTC conversion handles explicit offsets without appending another zone', (
   assert.equal(parseProviderTimestamp('2025-09-01 08:24:20'), Date.parse('2025-09-01T08:24:20Z'));
   assert.equal(parseProviderTimestamp('2025-09-01T11:54:20+03:30'), Date.parse('2025-09-01T08:24:20Z'));
   assert.equal(parseProviderTimestamp('invalid'), null);
+});
+
+test('course uses actual ordered points and rejects gaps and jumps', () => {
+  const a = {lat: 35, lng: 53, dtTracker: '2025-09-01 08:00:00', locValid: true};
+  const b = {...a, lng: 53.0002, dtTracker: '2025-09-01 08:00:10'};
+  const result = movementTransition(a,b);
+  assert.ok(result.interpolate);
+  assert.ok(Math.abs(result.courseDegrees! - 90) < 1);
+  assert.equal(movementTransition(a,{...b, dtTracker: '2025-09-01 08:10:00'}).interpolate,false);
+  assert.equal(movementTransition(a,{...b, lng: 54}).interpolate,false);
+  assert.equal(movementTransition(a,{...b, locValid:false}).courseDegrees,null);
+  assert.equal(movementTransition(a,{...b,lng:53.000001}).courseDegrees,null);
 });

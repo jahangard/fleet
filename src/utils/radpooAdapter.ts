@@ -96,8 +96,10 @@ export function adaptRadpooVehicles(
     const movementVal = rec.electrical.movement.value;
 
     let status: VehicleStatus = 'unknown';
-    if (rec.communicationInterrupted || rec.active === false) {
+    if (rec.communicationInterrupted) {
       status = 'offline';
+    } else if (!rec.locValid || rec.freshnessSeconds === null || rec.speedKmh === null) {
+      status = 'unknown';
     } else if (speed > 2 || movementVal === 1) {
       status = 'moving';
     } else if (ignitionVal === 1 && speed <= 2) {
@@ -150,7 +152,7 @@ export function adaptRadpooVehicles(
       lng: rec.lng,
       mapX: 0,
       mapY: 0,
-      headingDeg: 0,
+      headingDeg: rec.courseDegrees ?? 0,
       lastUpdateTime: timePart,
       lastUpdateDateTime: rec.dtTracker || rec.dtServer || 'بدون مهر زمانی',
       trackerId: `${rec.hardwareDevice ? `${rec.hardwareDevice} · ` : ''}${rec.maskedImei}`,

@@ -1,4 +1,4 @@
-import { parseProviderTimestamp } from './radpooProtocol.ts';
+import { movementTransition, parseProviderTimestamp } from './radpooProtocol.ts';
 import type {
   ApiTestLogEntry,
   ConnectionMode,
@@ -377,6 +377,9 @@ class RadpooStateStore {
 
   inventoryByImei = new Map<string, RadpooFleetObject>();
   locationsByImei = new Map<string, ParsedLocationRecord>();
+  coursesByImei = new Map<string, number>();
+  interpolableByImei = new Map<string, boolean>();
+  historyByImei = new Map<string, { records: ParsedLocationRecord[]; start: string; end: string; retrievedAt: string; truncated: boolean }>();
   driverAssignments = new Map<string, string>(); // vehicleId -> driverName (explicit only)
   serviceStatusMap = new Map<string, SanitizedVehicleRecord['serviceStatus']>();
   maintenanceSchedules: PreventiveScheduleRecord[] = [];
@@ -501,6 +504,11 @@ class RadpooStateStore {
       const previousTime = parseProviderTimestamp(previous?.dtTracker) ?? parseProviderTimestamp(previous?.dtServer);
       const incomingTime = parseProviderTimestamp(loc.dtTracker) ?? parseProviderTimestamp(loc.dtServer);
       if (previousTime !== null && (incomingTime === null || incomingTime < previousTime)) continue;
+      if (previous && incomingTime !== null && incomingTime === previousTime) continue;
+      const transition = previous && !isHistorical && !this.isHistoricalSnapshot ? movementTransition(previous, loc) : { courseDegrees: null, interpolate: false };
+      if (transition.courseDegrees !== null) this.coursesByImei.set(loc.imei, transition.courseDegrees);
+      else if (!transition.interpolate && (!previous?.locValid || !loc.locValid || isHistorical || this.isHistoricalSnapshot || previousTime === null || incomingTime === null || incomingTime - previousTime > 300_000)) this.coursesByImei.delete(loc.imei);
+      this.interpolableByImei.set(loc.imei, transition.interpolate);
       this.locationsByImei.set(loc.imei, loc);
       // Ensure inventory holds a reference even if locations-only snapshot was imported
       if (!this.inventoryByImei.has(loc.imei)) {
@@ -516,6 +524,32 @@ class RadpooStateStore {
     this.dataSourceLabel = label;
     this.lastSyncTime = new Date().toISOString();
     this.lastError = null;
+  }
+
+  cacheHistory(imei: string, records: ParsedLocationRecord[], start: string, end: string) {
+    const seen = new Set<string>();
+    const sorted = records.filter(r => {
+      if (r.imei !== imei || parseProviderTimestamp(r.dtTracker) === null) return false;
+      const key = JSON.stringify([r.dtTracker, r.lat, r.lng, r.speed, r.params]);
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    }).sort((a,b) => parseProviderTimestamp(a.dtTracker)! - parseProviderTimestamp(b.dtTracker)!);
+    this.historyByImei.delete(imei);
+    this.historyByImei.set(imei, { records: sorted.slice(0,5000), start, end, retrievedAt: new Date().toISOString(), truncated: sorted.length > 5000 });
+    while (this.historyByImei.size > 20) {
+      const oldest = this.historyByImei.keys().next().value;
+      if (oldest === undefined) break;
+      this.historyByImei.delete(oldest);
+    }
+  }
+
+  getHistory(vehicleId: string) {
+    const imei = this.resolveImeiByVehicleId(vehicleId);
+    if (!imei) return null;
+    const cached = this.historyByImei.get(imei);
+    if (!cached) return { vehicleId, records: [], start: null, end: null, retrievedAt: null, truncated: false };
+    return { vehicleId, start: cached.start, end: cached.end, retrievedAt: cached.retrievedAt, truncated: cached.truncated,
+      records: cached.records.map(r => ({ timestamp: r.dtTracker, latitude: r.lat, longitude: r.lng, speedKmh: r.speed, coordinateUsable: r.locValid })) };
   }
 
   recomputeVerifiedEvents(sourceLabel: string) {
@@ -618,8 +652,8 @@ class RadpooStateStore {
       const loc = this.locationsByImei.get(imei);
       const assignedDriver = this.driverAssignments.get(id) ?? null;
       const serviceStatus = this.serviceStatusMap.get(id) ?? 'آماده‌به‌کار';
-      vehicles.push(
-        buildSanitizedVehicleRecord(
+      vehicles.push({
+        ...buildSanitizedVehicleRecord(
           inv,
           loc,
           this.verificationConfig,
@@ -627,8 +661,10 @@ class RadpooStateStore {
           serviceStatus,
           this.isHistoricalSnapshot,
           this.dataSourceLabel
-        )
-      );
+        ),
+        courseDegrees: this.coursesByImei.get(imei) ?? null,
+        canInterpolate: this.interpolableByImei.get(imei) ?? false,
+      });
     });
 
     const fleetCount = vehicles.length;

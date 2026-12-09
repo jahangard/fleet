@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { VehicleHistoryRecords } from './VehicleHistoryRecords';
 import {
   AlertCircle,
   AlertTriangle,
@@ -524,6 +525,8 @@ export const Vehicle360Profile: React.FC<Vehicle360ProfileProps> = ({
             </div>
           </div>
         )}
+
+        {activeTab === 'location' && <div className="px-widget pb-widget"><VehicleHistoryRecords key={vehicle.id} vehicleId={vehicle.id} /></div>}
 
         {/* TAB 3: RADPOO PARAMETERS & UNSUPPORTED MATRIX */}
         {activeTab === 'sensors' && (
