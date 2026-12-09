@@ -44,3 +44,7 @@ Open the RADPOO Integration Hub → API request/response monitor. This records a
 
 ## Historical comparison
 Optional live toolbar action compares up to five authorized vehicles from cached history only, on a single UTC timeline. Per-track lines break at invalid samples, excessive gaps and implausible jumps. Displays sample coverage, observed distance and classified interval durations; no inferred tasks or productivity ranking. Different cache windows and incomplete coverage are explicitly indicated. Fetch historical windows in the existing vehicle profiles first.
+
+## Development rendering benchmark and asset registry
+- The live toolbar has a DEV-only isolated rendering laboratory for 50/100/227/300/500/1000 model instances. Runs a one-second warm-up and ten-second sample, measuring actual average FPS, p95 frame interval, draw calls, triangles and canvas resolution. It uses non-geographic geometry, never actual or synthetic fleet records, does not access the API, and is excluded from the production UI. This is not a full operational performance certification.
+- Vehicle model registry centralizes approved local assets. Exact verified model mappings are intentionally empty until accurate licensed assets and vehicle types are confirmed; generic original GLB remains the fallback.

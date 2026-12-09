@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Vehicle } from '../../types/fleet';
 import { createGenericTractor, disposeScene } from './VehicleModel';
+import { resolveFleetModel } from './modelRegistry';
 
 type View='iso'|'front'|'rear'|'left'|'right'|'top';
 const viewPositions: Record<View,[number,number,number]>={iso:[8,6,9],front:[0,2,10],rear:[0,2,-10],left:[-10,2,0],right:[10,2,0],top:[0,12,.01]};
@@ -13,8 +14,10 @@ export function VehicleInspector({vehicle}:{vehicle:Vehicle}) {
   const [error,setError]=useState('');
   const [active,setActive]=useState('overview');
   const [assetStatus,setAssetStatus]=useState('در حال بارگذاری مدل GLB');
+  const definition=resolveFleetModel(vehicle.model);
   useEffect(()=>{
     const root=mount.current;if(!root)return;
+    setAssetStatus('در حال بارگذاری مدل GLB');
     let renderer:THREE.WebGLRenderer;
     try{renderer=new THREE.WebGLRenderer({antialias:true});}
     catch{setError('نمای سه‌بعدی در این مرورگر قابل استفاده نیست.');return;}
@@ -27,17 +30,17 @@ export function VehicleInspector({vehicle}:{vehicle:Vehicle}) {
     const resize=()=>{const w=Math.max(1,root.clientWidth),h=Math.max(1,root.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));root.appendChild(renderer.domElement);
     const render=()=>renderer.render(scene,camera);
-    new GLTFLoader().load(import.meta.env.BASE_URL+'models/fleet/generic-terminal-tractor.glb',gltf=>{
+    new GLTFLoader().load(import.meta.env.BASE_URL+definition.assetPath,gltf=>{
       if(disposed){disposeScene(gltf.scene);return;}
       scene.remove(model);disposeScene(model);model=gltf.scene;scene.add(model);
-      setAssetStatus('GLB داخلی — مدل عمومی');render();
+      setAssetStatus('GLB داخلی — '+definition.label);render();
     },undefined,()=>{if(!disposed)setAssetStatus('مدل جایگزین هندسی (GLB بارگذاری نشد)');});
     cameraAction.current=view=>{camera.position.set(...viewPositions[view]);controls.target.set(0,1,0);controls.update();render();};
     controls.addEventListener('change',render);
     const observer=new ResizeObserver(()=>{resize();render();});observer.observe(root);resize();cameraAction.current('iso');
     const lost=(e:Event)=>{e.preventDefault();setError('ارتباط WebGL قطع شد. اطلاعات فنی همچنان در دسترس است.');};renderer.domElement.addEventListener('webglcontextlost',lost);
     return()=>{disposed=true;observer.disconnect();controls.dispose();renderer.domElement.removeEventListener('webglcontextlost',lost);disposeScene(scene);grid.geometry.dispose();(grid.material as THREE.Material).dispose();renderer.dispose();renderer.domElement.remove();cameraAction.current=()=>{};};
-  },[]);
+  },[definition]);
   const rp=vehicle.radpoo;
   const verified=(item:{verified:boolean;value:number|null;unit:string|null}|undefined)=>item?.verified&&item.value!==null?String(item.value)+' '+(item.unit??''):'تأیید نشده / ناموجود';
   const panels:Record<string,Array<[string,string|number]>>={
