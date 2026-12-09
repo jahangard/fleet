@@ -45,6 +45,7 @@ import {
 } from './ShahidRajaee2DMap';
 import { ShahidRajaee3DMap } from './ShahidRajaee3DMap';
 import { CompactFleetView } from '../features/fleet-3d/CompactFleetView';
+import { ControlRoom } from '../features/fleet-3d/ControlRoom';
 
 interface LiveFleetControlProps {
   subView: LiveSubView;
@@ -129,6 +130,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
   const [layersMenuOpen, setLayersMenuOpen] = useState(false);
   const [fleetPanelVisible, setFleetPanelVisible] = useState(true);
 
+  const [controlRoomOpen,setControlRoomOpen]=useState(false);
   const [mapDimension, setMapDimension] = useState<MapDimensionMode>('3d');
   const [trackingScope, setTrackingScope] = useState<LiveTrackingScope>('all');
 
@@ -323,6 +325,8 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
     }
   };
 
+  if(controlRoomOpen) return <ControlRoom vehicles={vehicles} alerts={alerts} state={radpooState} selectedVehicle={selectedVehicle} onSelect={onSelectVehicle} onClose={()=>setControlRoomOpen(false)} onRefresh={onRefresh}/>;
+
   return (
     <div className="flex-1 min-w-0 flex flex-col min-h-[calc(100vh-52px)]">
       <main className="flex-1 min-w-0 flex flex-col">
@@ -431,6 +435,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
               </button>
             </div>
 
+            <button type="button" onClick={()=>setControlRoomOpen(true)} className="h-[30px] px-widget rounded-sm border border-border-input bg-surface flex items-center gap-xs font-label text-label-md"><Maximize className="w-[14px] h-[14px]"/> اتاق فرمان</button>
             {/* Live Tracking Scope: All Vehicles vs Follow Vehicle */}
             <div
               className="inline-flex rounded-sm border border-border-input overflow-hidden bg-surface-secondary"

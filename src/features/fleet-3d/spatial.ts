@@ -50,3 +50,41 @@ export function sampleAt(segments: ReturnType<typeof historySegments>, ms: numbe
   }
   return null;
 }
+
+export type SpatialCell = { x: number; z: number; value: number };
+export function aggregateCells(points: Array<{x:number;z:number;weight:number}>, size:number): SpatialCell[] {
+  if (!Number.isFinite(size) || size <= 0) throw new Error('Invalid cell size');
+  const cells = new Map<string,SpatialCell>();
+  for(const p of points) {
+    if(!Number.isFinite(p.x)||!Number.isFinite(p.z)||!Number.isFinite(p.weight)||p.weight<=0) continue;
+    const ix=Math.floor(p.x/size), iz=Math.floor(p.z/size), key=ix+':'+iz;
+    const old=cells.get(key);
+    if(old) old.value+=p.weight;
+    else cells.set(key,{x:(ix+.5)*size,z:(iz+.5)*size,value:p.weight});
+  }
+  return [...cells.values()];
+}
+export function historyDensity(records:HistoryPoint[],origin:GeoPoint,size:number,metric:'samples'|'stationarySeconds') {
+  const segments=historySegments(records);
+  const points:Array<{x:number;z:number;weight:number}>=[];
+  for(const segment of segments) {
+    for(let i=0;i<segment.length;i++){
+      const p=segment[i], next=segment[i+1];
+      if(metric==='samples') points.push({...localMeters(p,origin),weight:1});
+      else if(next && p.speedKmh!==null && next.speedKmh!==null &&
+        p.speedKmh>=0 && p.speedKmh<=2 && next.speedKmh>=0 && next.speedKmh<=2) {
+        const delta=localMeters(next,p);
+        if(Math.hypot(delta.x,delta.z)<=10) points.push({...localMeters(p,origin),weight:(next.ms-p.ms)/1000});
+      }
+    }
+  }
+  return aggregateCells(points,size);
+}
+export type ZoneBounds={id:string;geoBounds:[[number,number],[number,number]]};
+export function zoneCounts(points:GeoPoint[],zones:ZoneBounds[]) {
+  return zones.map(z=>{
+    const [[a,b],[c,d]]=z.geoBounds;
+    return {id:z.id,count:points.filter(p=>validPoint(p.latitude,p.longitude)&&
+      p.latitude>=Math.min(a,c)&&p.latitude<=Math.max(a,c)&&p.longitude>=Math.min(b,d)&&p.longitude<=Math.max(b,d)).length};
+  });
+}

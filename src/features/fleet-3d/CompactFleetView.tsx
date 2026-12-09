@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Vehicle, LiveTrackingScope } from '../../types/fleet';
 import type { ShahidRajaeeMapHandle } from '../../components/ShahidRajaee2DMap';
-import { localMeters, validPoint } from './spatial';
+import { localMeters, validPoint, aggregateCells, zoneCounts } from './spatial';
+import { TERMINAL_ZONES } from '../../data/fleetData';
 import { disposeScene, vehicleParts } from './VehicleModel';
 
 type Props={vehicles:Vehicle[];selectedVehicle?:Vehicle;trackingScope:LiveTrackingScope;onSelectVehicle:(id:string)=>void;onFallback:()=>void};
@@ -16,6 +17,9 @@ export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function C
   const qualityRef=useRef<Quality>('balanced');
   const [quality,setQuality]=useState<Quality>('balanced');
   const [error,setError]=useState('');
+  const [analysis,setAnalysis]=useState<'off'|'density'|'zones'>('off');
+  const analysisRef=useRef(analysis);analysisRef.current=analysis;
+  const [analysisSummary,setAnalysisSummary]=useState({count:0,max:0,excluded:0});
   const [stats,setStats]=useState({fps:0,count:0,calls:0,detail:false});
   const actions=useRef<ShahidRajaeeMapHandle|null>(null);
   useImperativeHandle(ref,()=>({zoomIn:()=>actions.current?.zoomIn(),zoomOut:()=>actions.current?.zoomOut(),fitAll:()=>actions.current?.fitAll()}),[]);
@@ -32,6 +36,8 @@ export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function C
     controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.47;
     scene.add(new THREE.HemisphereLight(0xffffff,0x667788,2),new THREE.DirectionalLight(0xffffff,1.4));
     const grid=new THREE.GridHelper(2000,40,0x8294a0,0xc3cdd3);scene.add(grid);
+    const analytics=new THREE.Group();scene.add(analytics);
+    let lastAnalysis='';
     const parts=vehicleParts();
     const meshes=parts.map(p=>{
       const mesh=new THREE.InstancedMesh(p.geometry,new THREE.MeshLambertMaterial({color:p.body?0xffffff:p.color}),LIMIT);
@@ -58,6 +64,23 @@ export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function C
       positions=origin?list.map(v=>({...localMeters({latitude:v.lat!,longitude:v.lng!},origin!),v})):[];
       ids=positions.map(p=>p.v.id);
     };
+    const rebuildAnalysis=()=>{
+      for(const child of [...analytics.children]){analytics.remove(child);disposeScene(child);}
+      const mode=analysisRef.current;
+      if(mode==='off'||!origin){setAnalysisSummary({count:0,max:0,excluded:0});return;}
+      const usable=positions.filter(p=>p.v.radpoo?.locValid && !p.v.radpoo.communicationInterrupted && p.v.radpoo.freshnessSeconds!==null && p.v.radpoo.freshnessSeconds<=300);
+      const excluded=positions.length-usable.length;
+      const cells=mode==='density'?aggregateCells(usable.map(p=>({x:p.x,z:p.z,weight:1})),100).map(c=>({...c,w:90,d:90})):
+        zoneCounts(usable.map(p=>({latitude:p.v.lat!,longitude:p.v.lng!})),TERMINAL_ZONES).map(c=>{
+          const z=TERMINAL_ZONES.find(z=>z.id===c.id)!;const [a,b]=z.geoBounds;
+          const p=localMeters({latitude:a[0],longitude:a[1]},origin!),q=localMeters({latitude:b[0],longitude:b[1]},origin!);
+          return {x:(p.x+q.x)/2,z:(p.z+q.z)/2,w:Math.abs(p.x-q.x)*.94,d:Math.abs(p.z-q.z)*.94,value:c.count};
+        }).filter(c=>c.value>0);
+      const max=cells.reduce((m,c)=>Math.max(m,c.value),0);
+      const color=new THREE.Color();
+      for(const c of cells){const h=Math.max(2,Math.min(120,c.value*8));const mesh=new THREE.Mesh(new THREE.BoxGeometry(c.w,h,c.d),new THREE.MeshBasicMaterial({color:color.setHSL(.58*(1-c.value/max),.7,.45),transparent:true,opacity:.35,depthWrite:false}));mesh.position.set(c.x,h/2,c.z);analytics.add(mesh);}
+      setAnalysisSummary({count:cells.length,max,excluded});
+    };
     const fit=()=>{
       if(!positions.length)return;
       const xs=positions.map(p=>p.x),zs=positions.map(p=>p.z);
@@ -83,7 +106,8 @@ export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function C
     const render=(now:number)=>{
       if(disposed)return;raf=requestAnimationFrame(render);
       const q=qualityRef.current;if(now-previousFrame<(q==='performance'?32:15))return;previousFrame=now;
-      if(latest.current.vehicles!==prevVehicles){prevVehicles=latest.current.vehicles;rebuild();if(!hasFit&&positions.length)fit();}
+      if(latest.current.vehicles!==prevVehicles){prevVehicles=latest.current.vehicles;rebuild();if(!hasFit&&positions.length)fit();lastAnalysis='';}
+      if(lastAnalysis!==analysisRef.current){lastAnalysis=analysisRef.current;rebuildAnalysis();}
       const desired=q==='performance'?1:Math.min(window.devicePixelRatio||1,q==='high'?2:1.5);
       if(ratio!==desired){ratio=desired;renderer.setPixelRatio(ratio);resize();}
       const selected=positions.find(p=>p.v.id===latest.current.selectedVehicle?.id);
@@ -124,7 +148,9 @@ export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function C
       <div className="font-medium">نمای سبک ۲٫۵ بعدی — شماتیک مختصات واقعی</div>
       <div dir="ltr" className="font-code">{stats.count} vehicles · {stats.fps} FPS · {stats.calls} draws · {stats.detail?'3D':'LOD icons'}</div>
       <label className="flex gap-xs items-center">کیفیت <select value={quality} onChange={e=>setQuality(e.target.value as Quality)} className="border border-border-standard rounded-sm bg-surface px-xs"><option value="performance">سبک</option><option value="balanced">متعادل</option><option value="high">زیاد</option></select></label>
-      <p className="text-text-secondary">بدون نقشه پایه؛ زون و اندازه‌گیری در نمای قبلی.</p>
+      <label className="flex gap-xs items-center">تحلیل حجمی <select value={analysis} onChange={e=>setAnalysis(e.target.value as typeof analysis)} className="border border-border-standard rounded-sm bg-surface px-xs"><option value="off">خاموش</option><option value="density">تراکم آخرین موقعیت</option><option value="zones">تعداد در زون‌های موجود</option></select></label>
+      {analysis!=='off'&&<><div>سلول/زون: {analysisSummary.count} · بیشینه: {analysisSummary.max} خودرو</div><div>حذف از تحلیل به دلیل تازگی/اعتبار: {analysisSummary.excluded}</div><div className="text-text-secondary">فقط موقعیت معتبر تا ۵ دقیقه؛ هر خودرو ۸ متر ارتفاع نمایشی.</div>{analysis==='zones'&&<div className="text-warning">مرزهای نمونه موجود پروژه؛ نیازمند تأیید عملیاتی.</div>}</>}
+      <p className="text-text-secondary">بدون نقشه پایه؛ اندازه‌گیری در نمای قبلی.</p>
     </div>
     {stats.count===0&&!error&&<div className="absolute top-1/2 left-1/2 -translate-x-1/2 bg-surface p-sm border rounded-sm text-label-sm">در انتظار مختصات معتبر</div>}
     {error&&<div className="absolute inset-0 flex flex-col items-center justify-center bg-surface gap-sm z-30"><p>{error}</p><button type="button" onClick={props.onFallback} className="bg-primary-action text-on-primary-action p-sm rounded-sm">بازگشت به ۲ بعدی</button></div>}
