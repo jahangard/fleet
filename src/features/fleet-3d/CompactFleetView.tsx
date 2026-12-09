@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Vehicle, LiveTrackingScope } from '../../types/fleet';
 import type { ShahidRajaeeMapHandle } from '../../components/ShahidRajaee2DMap';
-import { localMeters, validPoint, aggregateCells, zoneCounts } from './spatial';
+import { localMeters, validPoint, aggregateCells, zoneCounts, timestampMs } from './spatial';
 import { TERMINAL_ZONES } from '../../data/fleetData';
 import { disposeScene, vehicleParts } from './VehicleModel';
 
@@ -49,7 +49,15 @@ export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function C
     rings.count=0;rings.frustumCulled=false;scene.add(rings);
     const dummy=new THREE.Object3D(), color=new THREE.Color(), offset=new THREE.Vector3();
     let ids:string[]=[];let origin:{latitude:number;longitude:number}|null=null;
-    let positions:Array<{x:number;z:number;v:Vehicle}>=[];let span=1000;let hasFit=false;
+    let positions:Array<{x:number;z:number;v:Vehicle}>=[];
+    type Motion={x:number;z:number;fromX:number;fromZ:number;targetX:number;targetZ:number;started:number;duration:number;timestamp:string|null};
+    const motion=new Map<string,Motion>();
+    let renderDirty=true,lastScale=0,lastDetailed=false,lastSelected='',lastQuality:Quality|null=null;
+    const sampleMotion=(m:Motion,now:number)=>{
+      const t=m.duration?Math.min(1,Math.max(0,(now-m.started)/m.duration)):1;
+      m.x=m.fromX+(m.targetX-m.fromX)*t;m.z=m.fromZ+(m.targetZ-m.fromZ)*t;
+      return t<1;
+    };let span=1000;let hasFit=false;
     let prevVehicles:Vehicle[]|null=null;
     let ratio=0;let raf=0;let disposed=false;let previousFrame=0,frames=0,lastStats=performance.now();
     const resize=()=>{
@@ -63,6 +71,18 @@ export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function C
       if(!origin&&list.length)origin={latitude:list[0].lat!,longitude:list[0].lng!};
       positions=origin?list.map(v=>({...localMeters({latitude:v.lat!,longitude:v.lng!},origin!),v})):[];
       ids=positions.map(p=>p.v.id);
+      const now=performance.now(), active=new Set(ids);
+      for(const id of motion.keys())if(!active.has(id))motion.delete(id);
+      for(const p of positions){
+        const stamp=p.v.radpoo?.dtTracker??null,old=motion.get(p.v.id);
+        if(!old){motion.set(p.v.id,{x:p.x,z:p.z,fromX:p.x,fromZ:p.z,targetX:p.x,targetZ:p.z,started:now,duration:0,timestamp:stamp});continue;}
+        if(old.targetX===p.x&&old.targetZ===p.z){old.timestamp=stamp;continue;}
+        sampleMotion(old,now);
+        const before=timestampMs(old.timestamp),after=timestampMs(stamp);
+        const interpolate=Boolean(p.v.radpoo?.canInterpolate&&!p.v.radpoo.communicationInterrupted&&!p.v.radpoo.isHistoricalSnapshot&&before!==null&&after!==null&&after>before&&after-before<=300000);
+        motion.set(p.v.id,{x:interpolate?old.x:p.x,z:interpolate?old.z:p.z,fromX:interpolate?old.x:p.x,fromZ:interpolate?old.z:p.z,targetX:p.x,targetZ:p.z,started:now,duration:interpolate?500:0,timestamp:stamp});
+      }
+      renderDirty=true;
     };
     const rebuildAnalysis=()=>{
       for(const child of [...analytics.children]){analytics.remove(child);disposeScene(child);}
@@ -110,33 +130,42 @@ export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function C
       if(lastAnalysis!==analysisRef.current){lastAnalysis=analysisRef.current;rebuildAnalysis();}
       const desired=q==='performance'?1:Math.min(window.devicePixelRatio||1,q==='high'?2:1.5);
       if(ratio!==desired){ratio=desired;renderer.setPixelRatio(ratio);resize();}
+      let animating=false;
+      for(const m of motion.values()){if(m.duration){animating=true;if(!sampleMotion(m,now))m.duration=0;}}
       const selected=positions.find(p=>p.v.id===latest.current.selectedVehicle?.id);
       if(latest.current.trackingScope==='follow'&&selected&&!selected.v.radpoo?.communicationInterrupted){
-        const delta=new THREE.Vector3(selected.x,0,selected.z).sub(controls.target);
+        const m=motion.get(selected.v.id);
+        const delta=new THREE.Vector3(m?.x??selected.x,0,m?.z??selected.z).sub(controls.target);
         controls.target.add(delta);camera.position.add(delta);
       }
       controls.update();
       const metersPerPixel=span/camera.zoom/Math.max(1,root.clientHeight);
       const detailed=q!=='performance'&&metersPerPixel<1.3;
       const size=Math.max(4,metersPerPixel*8);
+      const selection=latest.current.selectedVehicle?.id??'';
+      const updateInstances=renderDirty||animating||Math.abs(metersPerPixel-lastScale)>Math.max(.0001,lastScale*.015)||lastDetailed!==detailed||lastSelected!==selection||lastQuality!==q;
+      if(updateInstances){
+      renderDirty=false;lastScale=metersPerPixel;lastDetailed=detailed;lastSelected=selection;lastQuality=q;
       overview.visible=!detailed;overview.count=detailed?0:positions.length;
       rings.count=positions.length;
       meshes.forEach(m=>{m.visible=detailed;m.count=detailed?positions.length:0;});
       positions.forEach((p,i)=>{
+        const m=motion.get(p.v.id),px=m?.x??p.x,pz=m?.z??p.z;
         const v=p.v,yaw=THREE.MathUtils.degToRad(180-v.headingDeg),scale=Math.max(1,metersPerPixel*2);
         color.setHex(v.hasCriticalAlert?0xdc2626:colors[v.status]??colors.unknown);
         dummy.rotation.set(0,yaw,0);
-        dummy.position.set(p.x,size*.15,p.z);dummy.scale.set(size*.65,size*.3,size);dummy.updateMatrix();
+        dummy.position.set(px,size*.15,pz);dummy.scale.set(size*.65,size*.3,size);dummy.updateMatrix();
         overview.setMatrixAt(i,dummy.matrix);overview.setColorAt(i,color);
-        dummy.position.set(p.x,.03,p.z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(Math.max(size*.9,4));dummy.updateMatrix();
+        dummy.position.set(px,.03,pz);dummy.rotation.set(0,0,0);dummy.scale.setScalar(Math.max(size*.9,4));dummy.updateMatrix();
         rings.setMatrixAt(i,dummy.matrix);rings.setColorAt(i,v.id===latest.current.selectedVehicle?.id?new THREE.Color(0x2563eb):color);
         if(detailed)parts.forEach((part,j)=>{
           offset.set(part.position[0],part.position[1],part.position[2]).multiplyScalar(scale).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
-          dummy.position.set(p.x+offset.x,offset.y,p.z+offset.z);dummy.rotation.set(0,yaw,0);dummy.scale.setScalar(scale);dummy.updateMatrix();
+          dummy.position.set(px+offset.x,offset.y,pz+offset.z);dummy.rotation.set(0,yaw,0);dummy.scale.setScalar(scale);dummy.updateMatrix();
           meshes[j].setMatrixAt(i,dummy.matrix);if(part.body)meshes[j].setColorAt(i,color);
         });
       });
-      [overview,rings,...meshes].forEach(m=>{if(m.visible){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}});
+      [overview,rings,...meshes].forEach(m=>{if(m.visible){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;if(m.count>0)m.computeBoundingSphere();}});
+      }
       renderer.render(scene,camera);frames++;
       if(now-lastStats>=1000){setStats({fps:Math.round(frames*1000/(now-lastStats)),count:positions.length,calls:renderer.info.render.calls,detail:detailed});frames=0;lastStats=now;}
     };raf=requestAnimationFrame(render);
@@ -149,7 +178,7 @@ export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function C
       <div dir="ltr" className="font-code">{stats.count} vehicles · {stats.fps} FPS · {stats.calls} draws · {stats.detail?'3D':'LOD icons'}</div>
       <label className="flex gap-xs items-center">کیفیت <select value={quality} onChange={e=>setQuality(e.target.value as Quality)} className="border border-border-standard rounded-sm bg-surface px-xs"><option value="performance">سبک</option><option value="balanced">متعادل</option><option value="high">زیاد</option></select></label>
       <label className="flex gap-xs items-center">تحلیل حجمی <select value={analysis} onChange={e=>setAnalysis(e.target.value as typeof analysis)} className="border border-border-standard rounded-sm bg-surface px-xs"><option value="off">خاموش</option><option value="density">تراکم آخرین موقعیت</option><option value="zones">تعداد در زون‌های موجود</option></select></label>
-      {analysis!=='off'&&<><div>سلول/زون: {analysisSummary.count} · بیشینه: {analysisSummary.max} خودرو</div><div>حذف از تحلیل به دلیل تازگی/اعتبار: {analysisSummary.excluded}</div><div className="text-text-secondary">فقط موقعیت معتبر تا ۵ دقیقه؛ هر خودرو ۸ متر ارتفاع نمایشی.</div>{analysis==='zones'&&<div className="text-warning">مرزهای نمونه موجود پروژه؛ نیازمند تأیید عملیاتی.</div>}</>}
+      {analysis!=='off'&&<><div>سلول/زون: {analysisSummary.count} · بیشینه: {analysisSummary.max} خودرو</div><div>حذف از تحلیل به دلیل تازگی/اعتبار: {analysisSummary.excluded}</div><div className="text-text-secondary">فقط موقعیت معتبر تا ۵ دقیقه؛ ارتفاع نمایشی ۸ متر به ازای خودرو، تا سقف ۱۲۰ متر.</div>{analysis==='zones'&&<div className="text-warning">مرزهای نمونه موجود پروژه؛ نیازمند تأیید عملیاتی.</div>}</>}
       <p className="text-text-secondary">بدون نقشه پایه؛ اندازه‌گیری در نمای قبلی.</p>
     </div>
     {stats.count===0&&!error&&<div className="absolute top-1/2 left-1/2 -translate-x-1/2 bg-surface p-sm border rounded-sm text-label-sm">در انتظار مختصات معتبر</div>}
