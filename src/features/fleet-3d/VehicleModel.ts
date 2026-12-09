@@ -18,7 +18,7 @@ export function createGenericTractor() {
   const group = new THREE.Group();
   for (const p of vehicleParts()) {
     const mesh=new THREE.Mesh(p.geometry,new THREE.MeshStandardMaterial({color:p.color,roughness:.72}));
-    mesh.position.set(...p.position);group.add(mesh);
+    mesh.position.set(p.position[0],p.position[1],p.position[2]);group.add(mesh);
   }
   return group;
 }

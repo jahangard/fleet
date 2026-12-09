@@ -107,7 +107,7 @@ export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function C
         dummy.position.set(p.x,.03,p.z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(Math.max(size*.9,4));dummy.updateMatrix();
         rings.setMatrixAt(i,dummy.matrix);rings.setColorAt(i,v.id===latest.current.selectedVehicle?.id?new THREE.Color(0x2563eb):color);
         if(detailed)parts.forEach((part,j)=>{
-          offset.set(...part.position).multiplyScalar(scale).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+          offset.set(part.position[0],part.position[1],part.position[2]).multiplyScalar(scale).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
           dummy.position.set(p.x+offset.x,offset.y,p.z+offset.z);dummy.rotation.set(0,yaw,0);dummy.scale.setScalar(scale);dummy.updateMatrix();
           meshes[j].setMatrixAt(i,dummy.matrix);if(part.body)meshes[j].setColorAt(i,color);
         });
