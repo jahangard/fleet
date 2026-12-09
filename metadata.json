@@ -1,0 +1,6 @@
+{
+  "name": "نکسورا — سامانه کنترل ناوگان",
+  "description": "سامانه جامع مدیریت، مانیتورینگ زنده و پرونده ۳۶۰ درجه ناوگان ترمینال کانتینری نکسورا",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,156 @@
+export type ScreenId = 'executive' | 'telemetry' | 'live' | 'vehicle360';
+
+export type ExecutiveSubView =
+  | 'overview'
+  | 'operational'
+  | 'productivity'
+  | 'contractors'
+  | 'financial'
+  | 'safety'
+  | 'health';
+
+export type LiveSubView = 'map' | 'sensors' | 'alarms' | 'wallboard' | 'zones' | 'history';
+
+export type MapDimensionMode = '2d' | '3d';
+export type LiveTrackingScope = 'all' | 'follow';
+
+export type VehicleStatus = 'moving' | 'stopped' | 'idling' | 'offline' | 'unknown';
+
+export type AlertSeverity = 'critical' | 'high' | 'medium' | 'info';
+
+export interface VehicleTelemetry {
+  oilPressureBar: number;
+  coolantTempC: number;
+  transmissionOilTempC: number;
+  alternatorVoltage: number;
+  fuelRailPressureBar: number;
+  fuelLevelLiters: number;
+  fuelCapacityLiters: number;
+  engineHours: number;
+  odometerKm: number;
+  todayDistanceKm: number;
+  rpm: number;
+  satellites: number;
+  signalStrengthPct: number;
+  batteryVoltage: number;
+}
+
+export interface TimelineSegment {
+  category: 'moving' | 'stopped' | 'idling' | 'offline' | 'maintenance';
+  widthPct: number;
+  label: string;
+  timeRange: string;
+}
+
+export type VehicleType = 'truck' | 'sedan';
+export type LiveAlarmType = 'off_route' | 'road_stop_5m' | 'critical_sensor';
+
+export interface Vehicle {
+  id: string;
+  code: string;
+  vehicleType: VehicleType;
+  model: string;
+  plate: string;
+  contractorId: string;
+  contractorName: string;
+  driverName: string;
+  driverPhone: string;
+  status: VehicleStatus;
+  speedKmh: number;
+  engineOn: boolean;
+  technicalReadiness: 'آماده‌به‌کار' | 'نیازمند بررسی فنی' | 'در تعمیرگاه' | 'خارج از سرویس';
+  currentZoneId: string;
+  currentZoneName: string;
+  lat: number;
+  lng: number;
+  mapX: number;
+  mapY: number;
+  headingDeg: number;
+  lastUpdateTime: string;
+  lastUpdateDateTime: string;
+  trackerId: string;
+  hasCriticalAlert: boolean;
+  alertCount: number;
+  roadStopMinutes?: number;
+  offRouteMeters?: number;
+  liveAlarmType?: LiveAlarmType | null;
+  containersMovedToday: number;
+  timeUtilizationPct: number;
+  fuelConsumedTodayLiters: number;
+  idleFuelTodayLiters: number;
+  telemetry: VehicleTelemetry;
+  timeline: TimelineSegment[];
+  routePoints: Array<{ x: number; y: number }>;
+  geoRoute: Array<[number, number]>;
+  routeProgress?: number;
+  lastRepair: {
+    title: string;
+    date: string;
+    workshop: string;
+    status: string;
+  };
+  upcomingPm: Array<{
+    title: string;
+    dueInfo: string;
+    urgent: boolean;
+  }>;
+}
+
+export interface ContractorGroup {
+  id: string;
+  name: string;
+  totalCount: number;
+  movingCount: number;
+  compliancePct: number;
+  statusNote?: string;
+}
+
+export interface FleetAlert {
+  id: string;
+  vehicleCode: string;
+  contractorName: string;
+  zoneName: string;
+  title: string;
+  description: string;
+  severity: AlertSeverity;
+  severityLabel: string;
+  time: string;
+  status: 'جدید' | 'مشاهده‌شده' | 'در حال پیگیری' | 'بررسی‌شده';
+  unit: string;
+  impact: string;
+}
+
+export interface TerminalZone {
+  id: string;
+  name: string;
+  vehicleCount: number;
+  avgWaitMinutes: number;
+  congestionLevel: 'normal' | 'warning' | 'critical' | 'restricted';
+  speedLimitKmh: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  geoBounds: [[number, number], [number, number]];
+}
+
+export interface DashboardFilters {
+  timeRange: 'today' | '7d' | 'month';
+  contractorId: string;
+  fleetGroup: 'all' | 'terminal' | 'depot';
+  zoneId: string;
+  shift: 'day' | 'night' | 'all';
+  comparePrev: boolean;
+}
+
+export interface MaintenanceRecord {
+  id: string;
+  vehicleCode: string;
+  type: 'service' | 'breakdown';
+  title: string;
+  workshop: string;
+  date: string;
+  priority: 'عادی' | 'فوری' | 'بحرانی';
+  notes: string;
+  status: 'ثبت‌شده' | 'در حال انجام' | 'تکمیل‌شده';
+}

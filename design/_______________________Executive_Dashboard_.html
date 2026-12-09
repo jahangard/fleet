@@ -1,0 +1,1066 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>داشبورد جامع مدیریت ناوگان — نکسورا</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ec88237ac88e7764===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#24384B',
+        'on-primary': '#FFFFFF',
+        'primary-dark': '#192B3A',
+        'on-primary-dark': '#FFFFFF',
+        'primary-action': '#326A8C',
+        'on-primary-action': '#FFFFFF',
+        'primary-hover': '#285875',
+        'on-primary-hover': '#FFFFFF',
+        'primary-light': '#EAF2F7',
+        'on-primary-light': '#24384B',
+        'surface-app': '#F4F6F8',
+        'surface': '#FFFFFF',
+        'on-surface': '#263442',
+        'surface-secondary': '#F8F9FB',
+        'on-surface-secondary': '#263442',
+        'surface-table-header': '#EDF0F3',
+        'on-surface-table-header': '#263442',
+        'surface-hover': '#F1F5F9',
+        'surface-selected': '#E7F0F7',
+        'on-surface-selected': '#24384B',
+        'border-standard': '#DCE1E6',
+        'border-input': '#D8DDE3',
+        'border-divider': '#E8EBEF',
+        'border-focus': '#7297B4',
+        'text-primary': '#263442',
+        'text-secondary': '#556270',
+        'text-muted': '#8B95A1',
+        'text-disabled': '#AAB3BD',
+        'success': '#2E7D32',
+        'on-success': '#FFFFFF',
+        'success-container': '#E8F5E9',
+        'on-success-container': '#1B5E20',
+        'warning': '#B7791F',
+        'on-warning': '#13212C',
+        'warning-container': '#FFF4DB',
+        'on-warning-container': '#7A4F10',
+        'critical': '#C62828',
+        'on-critical': '#FFFFFF',
+        'critical-container': '#FDECEC',
+        'on-critical-container': '#8E1B1B',
+        'info': '#326A8C',
+        'on-info': '#FFFFFF',
+        'info-container': '#EAF2F7',
+        'on-info-container': '#192B3A',
+        'idling': '#7955A8',
+        'on-idling': '#FFFFFF',
+        'idling-container': '#F3EEF9',
+        'on-idling-container': '#4A2E70',
+        'offline': '#7D8791',
+        'unknown': '#9CA3AF',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'md': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'toolbar': '6px',
+        'sm': '8px',
+        'widget': '12px',
+        'md': '16px',
+        'lg': '24px',
+      },
+      fontFamily: {
+        'kpi': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+        'code': ['"Fira Sans"', 'monospace'],
+      },
+      fontSize: {
+        'kpi-executive': ['30px', { lineHeight: '36px', fontWeight: '700' }],
+        'kpi-value': ['24px', { lineHeight: '30px', fontWeight: '700' }],
+        'headline-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'headline-md': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'headline-sm': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+        'body-md': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', fontWeight: '400' }],
+        'code-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'code-xs': ['11px', { lineHeight: '14px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'panel-slide': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&amp;family=Fira+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-surface-app text-text-primary font-body text-body-md min-h-screen flex flex-col">
+
+  <!-- GLOBAL TOP HEADER (52px, Dark Navy) -->
+  <header class="h-[52px] bg-primary text-on-primary border-b border-primary-dark px-md flex items-center justify-between shrink-0 z-30">
+    <!-- Right side (RTL Start): Brand, Org, Fleet, Global Search -->
+    <div class="flex items-center gap-widget">
+      <!-- Brand -->
+      <a href="ExecutiveDashboard.html" class="flex items-center gap-sm pl-sm border-l border-primary-dark">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="24" height="24" rx="4" fill="#326A8C"></rect>
+          <path d="M8 19V9L14 14L20 9V19" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+          <circle cx="14" cy="19" r="1.5" fill="#EAF2F7"></circle>
+        </svg>
+        <div class="leading-tight">
+          <div data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-primary">نکسورا</div>
+          <div data-design-text-token="label-sm" class="font-label text-label-sm text-primary-light">سامانه کنترل ناوگان</div>
+        </div>
+      </a>
+
+      <!-- Org Selector -->
+      <div class="flex items-center gap-xs bg-primary-dark px-sm h-[30px] rounded-sm border border-primary-action/40">
+        <span class="material-symbols-outlined text-[14px] text-primary-light" aria-hidden="true">domain</span>
+        <select aria-label="سازمان جاری" class="bg-transparent border-0 text-on-primary font-label text-label-md py-0 pr-0 pl-md focus:ring-0 cursor-pointer">
+          <option class="text-text-primary bg-surface">شرکت بهره‌برداری ترمینال کانتینری</option>
+          <option class="text-text-primary bg-surface">ترمینال کانتینری شماره ۲</option>
+        </select>
+      </div>
+
+      <!-- Fleet Selector -->
+      <div class="flex items-center gap-xs bg-primary-dark px-sm h-[30px] rounded-sm border border-primary-action/40">
+        <span class="material-symbols-outlined text-[14px] text-primary-light" aria-hidden="true">local_shipping</span>
+        <select aria-label="انتخاب ناوگان" class="bg-transparent border-0 text-on-primary font-label text-label-md py-0 pr-0 pl-md focus:ring-0 cursor-pointer">
+          <option class="text-text-primary bg-surface">تمام ناوگان (۳۰۰)</option>
+          <option class="text-text-primary bg-surface">ناوگان ملکی (۳۰)</option>
+          <option class="text-text-primary bg-surface">پیمانکاران (۲۷۰)</option>
+          <option class="text-text-primary bg-surface">ناوگان عملیاتی (۲۳۸)</option>
+        </select>
+      </div>
+
+      <!-- Global Search -->
+      <div class="relative w-[290px]">
+        <span class="material-symbols-outlined text-[16px] text-primary-light absolute right-sm top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search" id="global-search-input" placeholder="جست‌وجوی خودرو، راننده، پیمانکار یا رویداد..." class="w-full h-8 pr-8 pl-sm rounded-sm bg-primary-dark border border-primary-action/50 text-on-primary placeholder:text-primary-light/70 font-body text-body-md focus:outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus:border-border-focus">
+        <div id="global-search-dropdown" class="hidden absolute top-9 right-0 w-[340px] bg-surface text-text-primary border border-border-standard rounded-sm shadow-md z-50 p-xs">
+          <div class="px-sm py-xs font-label text-label-sm text-text-secondary bg-surface-secondary border-b border-border-divider">کشنده‌ها</div>
+          <a href="../vehicle-360-profile/Vehicle360Profile.html" class="flex items-center justify-between px-sm py-xs hover:bg-surface-hover rounded-sm">
+            <span dir="ltr" class="font-code text-code-sm text-primary-action">HOVA 5841</span>
+            <span class="font-label text-label-sm text-text-secondary">افق چکاد • کارکرد درجا</span>
+          </a>
+          <div class="px-sm py-xs font-label text-label-sm text-text-secondary bg-surface-secondary border-y border-border-divider mt-xs">پیمانکاران</div>
+          <div class="flex items-center justify-between px-sm py-xs hover:bg-surface-hover rounded-sm">
+            <span class="font-body text-body-md">پیوند نیرو</span>
+            <span class="font-label text-label-sm text-text-secondary">۹۰ کشنده</span>
+          </div>
+          <div class="px-sm py-xs font-label text-label-sm text-text-secondary bg-surface-secondary border-y border-border-divider mt-xs">رویدادها</div>
+          <div class="flex items-center justify-between px-sm py-xs hover:bg-surface-hover rounded-sm">
+            <span class="font-body text-body-md text-critical">افت فشار روغن — HOVA 5841</span>
+            <span dir="ltr" class="font-code text-code-xs text-text-secondary">14:18</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Left side (RTL End): Demo badge, Live Status, Notifications, Messages, Fullscreen, Help, User -->
+    <div class="flex items-center gap-sm">
+      <div class="hidden xl:flex items-center gap-xs px-sm h-7 rounded-sm bg-primary-dark border border-primary-action/40">
+        <span class="font-label text-label-sm text-primary-light">داده‌های آزمایشی</span>
+        <span class="text-primary-light/50">|</span>
+        <span dir="ltr" class="font-code text-code-xs text-on-primary tabular-nums">1405/09/17 14:30</span>
+      </div>
+
+      <div class="flex items-center gap-xs px-sm h-7 rounded-sm bg-primary-dark" title="وضعیت ارتباط زنده SignalR">
+        <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+        <span class="font-label text-label-sm text-on-primary">متصل</span>
+      </div>
+
+      <button type="button" aria-label="هشدارها و اعلان‌ها (۸ مورد)" class="relative inline-flex items-center justify-center w-8 h-8 rounded-sm hover:bg-primary-dark transition-colors">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+        <span class="absolute -top-0.5 -left-0.5 min-w-[16px] h-4 px-1 rounded-full bg-critical text-on-critical font-label text-[10px] flex items-center justify-center tabular-nums">۸</span>
+      </button>
+
+      <button type="button" aria-label="پیام‌های سیستم" class="inline-flex items-center justify-center w-8 h-8 rounded-sm hover:bg-primary-dark transition-colors">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">mail</span>
+      </button>
+
+      <button type="button" aria-label="نمای تمام‌صفحه" class="inline-flex items-center justify-center w-8 h-8 rounded-sm hover:bg-primary-dark transition-colors">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fullscreen</span>
+      </button>
+
+      <button type="button" aria-label="راهنما" class="inline-flex items-center justify-center w-8 h-8 rounded-sm hover:bg-primary-dark transition-colors">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">help</span>
+      </button>
+
+      <div class="flex items-center gap-xs pr-sm border-r border-primary-dark cursor-pointer">
+        <div class="w-[28px] h-[28px] rounded-full bg-primary-action text-on-primary-action flex items-center justify-center font-label text-label-sm">م‌ر</div>
+        <div class="hidden lg:block leading-tight">
+          <div class="font-label text-label-sm text-on-primary">مهندس رضایی</div>
+          <div class="font-label text-[10px] text-primary-light">مدیر عملیات</div>
+        </div>
+        <span class="material-symbols-outlined text-[14px] text-primary-light" aria-hidden="true">expand_more</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- BODY LAYOUT: RIGHT SIDEBAR + MAIN CONTENT -->
+  <div class="flex flex-1 min-h-[calc(100vh-52px)]">
+
+    <!-- RIGHT PRIMARY NAVIGATION SIDEBAR (224px expanded) -->
+    <aside id="app-sidebar" class="w-[224px] bg-surface border-l border-border-standard flex flex-col shrink-0 transition-all duration-panel-slide">
+      <div class="flex items-center justify-between px-widget py-sm border-b border-border-divider">
+        <span class="sidebar-label font-label text-label-sm text-text-secondary">منوی اصلی سامانه</span>
+        <button id="sidebar-toggle" type="button" aria-label="جمع‌کردن یا بازکردن منو" class="inline-flex items-center justify-center w-[24px] h-[24px] rounded-sm hover:bg-surface-hover text-text-secondary cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">menu_open</span>
+        </button>
+      </div>
+
+      <nav aria-label="ناوبری اصلی" class="flex-1 overflow-y-auto py-xs px-xs space-y-[2px]">
+        <!-- 1. داشبورد مدیریتی (Active & Expanded) -->
+        <div>
+          <button type="button" data-nav-group="dashboard" class="w-full flex items-center justify-between px-sm py-[6px] rounded-sm bg-primary-light text-primary border-r-2 border-primary-action font-label text-label-md cursor-pointer">
+            <span class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">dashboard</span>
+              <span class="sidebar-label">داشبورد مدیریتی</span>
+            </span>
+            <span class="sidebar-label material-symbols-outlined text-[14px]" aria-hidden="true">expand_less</span>
+          </button>
+          <div id="submenu-dashboard" class="sidebar-label pr-md py-[2px] space-y-[1px]">
+            <a href="ExecutiveDashboard.html" class="block px-sm py-[4px] rounded-sm bg-surface-selected text-primary font-label text-label-sm">نمای کلی مدیریت</a>
+            <a href="ExecutiveDashboard.html" class="block px-sm py-[4px] rounded-sm text-text-secondary hover:bg-surface-hover font-body text-label-sm">داشبورد عملیاتی</a>
+            <a href="ExecutiveDashboard.html" class="block px-sm py-[4px] rounded-sm text-text-secondary hover:bg-surface-hover font-body text-label-sm">داشبورد بهره‌وری</a>
+            <a href="ExecutiveDashboard.html" class="block px-sm py-[4px] rounded-sm text-text-secondary hover:bg-surface-hover font-body text-label-sm">داشبورد پیمانکاران</a>
+            <a href="ExecutiveDashboard.html" class="block px-sm py-[4px] rounded-sm text-text-secondary hover:bg-surface-hover font-body text-label-sm">داشبورد مالی</a>
+            <a href="ExecutiveDashboard.html" class="block px-sm py-[4px] rounded-sm text-text-secondary hover:bg-surface-hover font-body text-label-sm">داشبورد ایمنی</a>
+            <a href="ExecutiveDashboard.html" class="block px-sm py-[4px] rounded-sm text-text-secondary hover:bg-surface-hover font-body text-label-sm">داشبورد سلامت فنی</a>
+          </div>
+        </div>
+
+        <!-- 2. مرکز کنترل زنده -->
+        <div>
+          <a href="../live-fleet-control/LiveFleetControlCenter.html" class="w-full flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+            <span class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">my_location</span>
+              <span class="sidebar-label">مرکز کنترل زنده</span>
+            </span>
+            <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+          </a>
+        </div>
+
+        <!-- 3. مدیریت ناوگان -->
+        <div>
+          <a href="../vehicle-360-profile/Vehicle360Profile.html" class="w-full flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+            <span class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">local_shipping</span>
+              <span class="sidebar-label">مدیریت ناوگان</span>
+            </span>
+            <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+          </a>
+        </div>
+
+        <!-- 4. مدیریت مناطق -->
+        <a href="#zones" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">layers</span>
+            <span class="sidebar-label">مدیریت مناطق</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 5. تاریخچه و تردد -->
+        <a href="#history" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">route</span>
+            <span class="sidebar-label">تاریخچه و تردد</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 6. مدیریت عملیات -->
+        <a href="#operations" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">assignment</span>
+            <span class="sidebar-label">مدیریت عملیات</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 7. مدیریت سوخت -->
+        <a href="#fuel" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">local_gas_station</span>
+            <span class="sidebar-label">مدیریت سوخت</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 8. نگهداری و سلامت ناوگان -->
+        <a href="#maintenance" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">build</span>
+            <span class="sidebar-label">نگهداری و سلامت ناوگان</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 9. ایمنی و کنترل -->
+        <a href="#safety" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">verified_user</span>
+            <span class="sidebar-label">ایمنی و کنترل</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 10. کنترل پیمانکاران -->
+        <a href="#contractors" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">handshake</span>
+            <span class="sidebar-label">کنترل پیمانکاران</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 11. گزارش‌ها و تحلیل‌ها -->
+        <a href="#reports" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">bar_chart</span>
+            <span class="sidebar-label">گزارش‌ها و تحلیل‌ها</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 12. هوش تجاری -->
+        <a href="#bi" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">insights</span>
+            <span class="sidebar-label">هوش تجاری</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 13. هوش مصنوعی -->
+        <a href="#ai" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">psychology</span>
+            <span class="sidebar-label">هوش مصنوعی</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 14. تنظیمات -->
+        <a href="#settings" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">settings</span>
+            <span class="sidebar-label">تنظیمات</span>
+          </span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+      </nav>
+    </aside>
+
+    <!-- MAIN CONTENT AREA (16px padding) -->
+    <main class="flex-1 min-w-0 p-md space-y-widget">
+
+      <!-- Breadcrumb & Page Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-sm pb-sm border-b border-border-standard">
+        <div>
+          <nav aria-label="مسیر صفحه" class="flex items-center gap-xs font-label text-label-sm text-text-secondary mb-[2px]">
+            <span>داشبورد مدیریتی</span>
+            <span>/</span>
+            <span class="text-text-primary">نمای کلی مدیریت</span>
+          </nav>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-text-primary">داشبورد جامع مدیریت ناوگان</h1>
+        </div>
+
+        <!-- Standard Page Toolbar -->
+        <div class="flex flex-wrap items-center gap-toolbar">
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-toolbar h-[30px] px-widget rounded-sm bg-surface text-text-primary border border-border-input hover:bg-surface-hover cursor-pointer">
+            <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">refresh</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">تازه‌سازی</span>
+          </button>
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-toolbar h-[30px] px-widget rounded-sm bg-surface text-text-primary border border-border-input hover:bg-surface-hover cursor-pointer">
+            <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">filter_alt</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">فیلتر</span>
+          </button>
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-toolbar h-[30px] px-widget rounded-sm bg-surface text-text-primary border border-border-input hover:bg-surface-hover cursor-pointer">
+            <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">download</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">خروجی اکسل</span>
+          </button>
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-toolbar h-[30px] px-widget rounded-sm bg-surface text-text-primary border border-border-input hover:bg-surface-hover cursor-pointer">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">print</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">چاپ</span>
+          </button>
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-toolbar h-[30px] px-widget rounded-sm bg-surface text-text-primary border border-border-input hover:bg-surface-hover cursor-pointer">
+            <span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">view_column</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">تنظیم ستون‌ها</span>
+          </button>
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center gap-toolbar h-[30px] px-widget rounded-sm bg-primary-action text-on-primary-action hover:bg-primary-hover cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">bookmark_add</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">ذخیره نمای فعلی</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TOP FILTERS BAR -->
+      <section aria-label="فیلترهای داشبورد" class="bg-surface border border-border-standard rounded-sm p-sm flex flex-wrap items-end gap-widget">
+        <div class="min-w-[140px]">
+          <label class="block font-label text-label-sm text-text-secondary mb-xs">بازه زمانی</label>
+          <select class="w-full h-[26px] px-sm py-0 rounded-sm border border-border-input bg-surface text-text-primary font-body text-body-md focus:border-border-focus focus:ring-0">
+            <option>امروز (۱۴۰۵/۰۹/۱۷)</option>
+            <option>۷ روز گذشته</option>
+            <option>ماه جاری (آذر ۱۴۰۵)</option>
+          </select>
+        </div>
+        <div class="min-w-[140px]">
+          <label class="block font-label text-label-sm text-text-secondary mb-xs">پیمانکار</label>
+          <select class="w-full h-[26px] px-sm py-0 rounded-sm border border-border-input bg-surface text-text-primary font-body text-body-md focus:border-border-focus focus:ring-0">
+            <option>همه پیمانکاران</option>
+            <option>پیوند نیرو (۹۰)</option>
+            <option>افق چکاد (۸۰)</option>
+            <option>سینا (۶۰)</option>
+            <option>پیمانکار نمونه (۴۰)</option>
+            <option>ناوگان ملکی (۳۰)</option>
+          </select>
+        </div>
+        <div class="min-w-[130px]">
+          <label class="block font-label text-label-sm text-text-secondary mb-xs">گروه ناوگان</label>
+          <select class="w-full h-[26px] px-sm py-0 rounded-sm border border-border-input bg-surface text-text-primary font-body text-body-md focus:border-border-focus focus:ring-0">
+            <option>همه گروه‌ها</option>
+            <option>کشنده‌های ترمینال</option>
+            <option>کامیون‌های دپو</option>
+          </select>
+        </div>
+        <div class="min-w-[140px]">
+          <label class="block font-label text-label-sm text-text-secondary mb-xs">منطقه</label>
+          <select class="w-full h-[26px] px-sm py-0 rounded-sm border border-border-input bg-surface text-text-primary font-body text-body-md focus:border-border-focus focus:ring-0">
+            <option>همه مناطق</option>
+            <option>محوطه بارگیری A</option>
+            <option>محوطه بارگیری B</option>
+            <option>محوطه تخلیه C</option>
+            <option>دپوی کانتینر</option>
+          </select>
+        </div>
+        <div class="min-w-[120px]">
+          <label class="block font-label text-label-sm text-text-secondary mb-xs">شیفت کاری</label>
+          <select class="w-full h-[26px] px-sm py-0 rounded-sm border border-border-input bg-surface text-text-primary font-body text-body-md focus:border-border-focus focus:ring-0">
+            <option>شیفت روز (۰۶ تا ۱۸)</option>
+            <option>شیفت شب</option>
+            <option>تمام ۲۴ ساعت</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-xs h-[26px] mr-auto">
+          <input id="compare-prev" type="checkbox" checked class="rounded-sm border-border-input text-primary-action focus:ring-0">
+          <label for="compare-prev" class="font-label text-label-md text-text-primary cursor-pointer">مقایسه با دوره قبل</label>
+        </div>
+      </section>
+
+      <!-- TOP KPI AREA: TWO COMPACT ROWS OF FIVE KPI WIDGETS -->
+      <section aria-label="شاخص‌های کلیدی عملکرد" class="grid grid-cols-2 md:grid-cols-5 gap-widget">
+        <!-- KPI 1: کل ناوگان -->
+        <a href="../live-fleet-control/LiveFleetControlCenter.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface border border-border-standard rounded-sm p-widget hover:border-border-focus hover:bg-surface-hover transition-colors">
+          <div class="flex items-center justify-between mb-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">کل ناوگان</span>
+            <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">local_shipping</span>
+          </div>
+          <div class="flex items-baseline gap-xs">
+            <span data-design-text-token="kpi-value" class="font-kpi text-kpi-value text-text-primary tabular-nums">۳۰۰</span>
+            <span class="font-label text-label-sm text-text-secondary">دستگاه</span>
+          </div>
+          <div class="mt-xs flex items-center justify-between">
+            <span class="font-label text-label-sm text-text-secondary">۲۷۰ پیمانکار • ۳۰ ملکی</span>
+            <span class="font-label text-label-sm text-primary-action">جزئیات ←</span>
+          </div>
+        </a>
+
+        <!-- KPI 2: کشنده‌های تخصیص‌یافته به عملیات -->
+        <a href="../live-fleet-control/LiveFleetControlCenter.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface border border-border-standard rounded-sm p-widget hover:border-border-focus hover:bg-surface-hover transition-colors">
+          <div class="flex items-center justify-between mb-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">تخصیص‌یافته به عملیات</span>
+            <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">assignment_turned_in</span>
+          </div>
+          <div class="flex items-baseline gap-xs">
+            <span data-design-text-token="kpi-value" class="font-kpi text-kpi-value text-text-primary tabular-nums">۲۳۸</span>
+            <span class="font-label text-label-sm text-text-secondary">دستگاه (۷۹.۳٪)</span>
+          </div>
+          <div class="mt-xs flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-success-container bg-success-container px-xs rounded-sm">+۴ نسبت به دیروز</span>
+            <span class="font-label text-label-sm text-primary-action">←</span>
+          </div>
+        </a>
+
+        <!-- KPI 3: آمادگی فنی -->
+        <a href="../vehicle-360-profile/Vehicle360Profile.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface border border-border-standard rounded-sm p-widget hover:border-border-focus hover:bg-surface-hover transition-colors">
+          <div class="flex items-center justify-between mb-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">آمادگی فنی</span>
+            <span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">verified</span>
+          </div>
+          <div class="flex items-baseline gap-xs">
+            <span data-design-text-token="kpi-value" class="font-kpi text-kpi-value text-text-primary tabular-nums">۹۲٪</span>
+            <span class="font-label text-label-sm text-text-secondary">۲۷۶ آماده‌به‌کار</span>
+          </div>
+          <div class="mt-xs flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-success-container bg-success-container px-xs rounded-sm">+۱.۴٪</span>
+            <span class="font-label text-label-sm text-text-secondary">۱۲ تعمیر • ۱۲ خارج سرویس</span>
+          </div>
+        </a>
+
+        <!-- KPI 4: بهره‌وری زمانی -->
+        <a href="#productivity-report" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface border border-border-standard rounded-sm p-widget hover:border-border-focus hover:bg-surface-hover transition-colors">
+          <div class="flex items-center justify-between mb-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">بهره‌وری زمانی</span>
+            <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">schedule</span>
+          </div>
+          <div class="flex items-baseline gap-xs">
+            <span data-design-text-token="kpi-value" class="font-kpi text-kpi-value text-text-primary tabular-nums">۷۴.۸٪</span>
+            <span class="font-label text-label-sm text-text-secondary">هدف: ۸۰٪</span>
+          </div>
+          <div class="mt-xs flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-success-container bg-success-container px-xs rounded-sm">+۲.۱٪</span>
+            <div class="w-16 h-1.5 bg-surface-table-header rounded-full overflow-hidden">
+              <div class="h-full bg-primary-action w-[75%]"></div>
+            </div>
+          </div>
+        </a>
+
+        <!-- KPI 5: تحقق برنامه عملیات -->
+        <a href="#operations-report" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface border border-border-standard rounded-sm p-widget hover:border-border-focus hover:bg-surface-hover transition-colors">
+          <div class="flex items-center justify-between mb-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">تحقق برنامه عملیات</span>
+            <span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">task_alt</span>
+          </div>
+          <div class="flex items-baseline gap-xs">
+            <span data-design-text-token="kpi-value" class="font-kpi text-kpi-value text-text-primary tabular-nums">۹۲.۱٪</span>
+            <span class="font-label text-label-sm text-text-secondary tabular-nums">۱,۸۴۲ از ۲,۰۰۰</span>
+          </div>
+          <div class="mt-xs flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-success-container bg-success-container px-xs rounded-sm">+۳.۲٪</span>
+            <div class="w-16 h-1.5 bg-surface-table-header rounded-full overflow-hidden">
+              <div class="h-full bg-success w-[92%]"></div>
+            </div>
+          </div>
+        </a>
+
+        <!-- KPI 6: مصرف سوخت -->
+        <a href="#fuel-report" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface border border-border-standard rounded-sm p-widget hover:border-border-focus hover:bg-surface-hover transition-colors">
+          <div class="flex items-center justify-between mb-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">مصرف سوخت امروز</span>
+            <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">local_gas_station</span>
+          </div>
+          <div class="flex items-baseline gap-xs">
+            <span data-design-text-token="kpi-value" class="font-kpi text-kpi-value text-text-primary tabular-nums">۴,۸۵۰</span>
+            <span class="font-label text-label-sm text-text-secondary">لیتر</span>
+          </div>
+          <div class="mt-xs flex items-center justify-between">
+            <span class="font-label text-label-sm text-text-secondary">میانگین: ۲۰.۴ لیتر/کشنده</span>
+          </div>
+        </a>
+
+        <!-- KPI 7: کارکرد غیرمولد -->
+        <a href="#idle-report" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface border border-border-standard rounded-sm p-widget hover:border-border-focus hover:bg-surface-hover transition-colors">
+          <div class="flex items-center justify-between mb-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">کارکرد غیرمولد (درجا)</span>
+            <span class="material-symbols-outlined text-[16px] text-idling" aria-hidden="true">hourglass_empty</span>
+          </div>
+          <div class="flex items-baseline gap-xs">
+            <span data-design-text-token="kpi-value" class="font-kpi text-kpi-value text-text-primary tabular-nums">۱۲۸</span>
+            <span class="font-label text-label-sm text-text-secondary">ساعت</span>
+          </div>
+          <div class="mt-xs flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-idling-container bg-idling-container px-xs rounded-sm">۶۸۰ لیتر تخمینی (۱۴.۰٪)</span>
+          </div>
+        </a>
+
+        <!-- KPI 8: هشدارهای بحرانی -->
+        <a href="../live-fleet-control/LiveFleetControlCenter.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface border border-border-standard rounded-sm p-widget hover:border-border-focus hover:bg-surface-hover transition-colors">
+          <div class="flex items-center justify-between mb-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">هشدارهای بحرانی</span>
+            <span class="material-symbols-outlined text-[16px] text-critical" aria-hidden="true">error</span>
+          </div>
+          <div class="flex items-baseline gap-xs">
+            <span data-design-text-token="kpi-value" class="font-kpi text-kpi-value text-critical tabular-nums">۸</span>
+            <span class="font-label text-label-sm text-text-secondary">مورد باز</span>
+          </div>
+          <div class="mt-xs flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-critical-container bg-critical-container px-xs rounded-sm">نیازمند بررسی فوری</span>
+            <span class="font-label text-label-sm text-primary-action">مرکز هشدار ←</span>
+          </div>
+        </a>
+
+        <!-- KPI 9: سرویس‌های معوق -->
+        <a href="#pm-report" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface border border-border-standard rounded-sm p-widget hover:border-border-focus hover:bg-surface-hover transition-colors">
+          <div class="flex items-center justify-between mb-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">سرویس‌های معوق (PM)</span>
+            <span class="material-symbols-outlined text-[16px] text-warning" aria-hidden="true">build_circle</span>
+          </div>
+          <div class="flex items-baseline gap-xs">
+            <span data-design-text-token="kpi-value" class="font-kpi text-kpi-value text-text-primary tabular-nums">۸</span>
+            <span class="font-label text-label-sm text-text-secondary">کشنده</span>
+          </div>
+          <div class="mt-xs flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-warning-container bg-warning-container px-xs rounded-sm">۲۴ دستگاه در آستانه سررسید</span>
+          </div>
+        </a>
+
+        <!-- KPI 10: هزینه عملیاتی -->
+        <a href="#cost-report" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="block bg-surface border border-border-standard rounded-sm p-widget hover:border-border-focus hover:bg-surface-hover transition-colors">
+          <div class="flex items-center justify-between mb-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-text-secondary">هزینه عملیاتی ماه</span>
+            <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">payments</span>
+          </div>
+          <div class="flex items-baseline gap-xs">
+            <span data-design-text-token="kpi-value" class="font-kpi text-kpi-value text-text-primary tabular-nums">۸.۴</span>
+            <span class="font-label text-label-sm text-text-secondary">میلیارد تومان</span>
+          </div>
+          <div class="mt-xs flex items-center justify-between">
+            <span class="font-label text-label-sm text-text-secondary">۷۸۰ م.ت تخمینی غیرمولد</span>
+          </div>
+        </a>
+      </section>
+
+      <!-- ROW 1: Operational Performance Trend (8/12) + Fleet Movement Status Donut (4/12) -->
+      <div class="grid grid-cols-12 gap-widget">
+        <!-- 8/12: Operational performance trend -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="col-span-12 lg:col-span-8 bg-surface border border-border-standard rounded-sm overflow-hidden">
+          <header class="flex items-center justify-between px-widget py-sm bg-surface-secondary border-b border-border-divider">
+            <div class="flex items-center gap-toolbar">
+              <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">show_chart</span>
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">روند عملکرد عملیات و بهره‌وری ساعتی</h2>
+            </div>
+            <div class="flex items-center gap-md font-label text-label-sm text-text-secondary">
+              <span class="flex items-center gap-xs"><span class="w-2.5 h-[2px] bg-primary-action inline-block"></span>تحقق واقعی (٪)</span>
+              <span class="flex items-center gap-xs"><span class="w-2.5 h-[2px] bg-success inline-block"></span>بهره‌وری زمانی (٪)</span>
+            </div>
+          </header>
+          <div class="p-widget">
+            <svg viewBox="0 0 680 180" class="w-full h-[180px]" role="img" aria-label="نمودار روند عملکرد عملیات">
+              <g stroke="#E8EBEF" stroke-width="1">
+                <line x1="40" y1="20" x2="660" y2="20"></line>
+                <line x1="40" y1="55" x2="660" y2="55"></line>
+                <line x1="40" y1="90" x2="660" y2="90"></line>
+                <line x1="40" y1="125" x2="660" y2="125"></line>
+                <line x1="40" y1="155" x2="660" y2="155"></line>
+              </g>
+              <g fill="#556270" font-family="Fira Sans" font-size="10" text-anchor="end">
+                <text x="34" y="24">100%</text>
+                <text x="34" y="59">80%</text>
+                <text x="34" y="94">60%</text>
+                <text x="34" y="129">40%</text>
+              </g>
+              <!-- Target threshold dashed -->
+              <line x1="40" y1="46" x2="660" y2="46" stroke="#8B95A1" stroke-width="1" stroke-dasharray="4 3"></line>
+              <!-- Actual Achievement Line -->
+              <polyline fill="none" stroke="#326A8C" stroke-width="2.2" points="60,64 135,52 210,44 285,48 360,38 435,41 510,34 585,36 645,32"></polyline>
+              <!-- Time Utilization Line -->
+              <polyline fill="none" stroke="#2E7D32" stroke-width="2" points="60,88 135,79 210,72 285,76 360,68 435,70 510,64 585,67 645,63"></polyline>
+              <!-- Points -->
+              <g fill="#326A8C">
+                <circle cx="60" cy="64" r="3"></circle><circle cx="210" cy="44" r="3"></circle><circle cx="360" cy="38" r="3"></circle><circle cx="510" cy="34" r="3"></circle><circle cx="645" cy="32" r="3.5"></circle>
+              </g>
+              <g fill="#556270" font-family="Fira Sans" font-size="10" text-anchor="middle">
+                <text x="60" y="172">06:00</text>
+                <text x="135" y="172">07:00</text>
+                <text x="210" y="172">08:00</text>
+                <text x="285" y="172">09:00</text>
+                <text x="360" y="172">10:00</text>
+                <text x="435" y="172">11:00</text>
+                <text x="510" y="172">12:00</text>
+                <text x="585" y="172">13:00</text>
+                <text x="645" y="172">14:30</text>
+              </g>
+            </svg>
+          </div>
+        </article>
+
+        <!-- 4/12: Fleet Movement Status Donut Chart -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="col-span-12 lg:col-span-4 bg-surface border border-border-standard rounded-sm overflow-hidden">
+          <header class="flex items-center justify-between px-widget py-sm bg-surface-secondary border-b border-border-divider">
+            <div class="flex items-center gap-toolbar">
+              <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">donut_large</span>
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">وضعیت حرکتی ناوگان (۳۰۰)</h2>
+            </div>
+            <a href="../live-fleet-control/LiveFleetControlCenter.html" class="font-label text-label-sm text-primary-action">نقشه زنده ←</a>
+          </header>
+          <div class="p-widget flex items-center gap-md">
+            <svg width="136" height="136" viewBox="0 0 120 120" class="shrink-0" role="img" aria-label="نمودار وضعیت حرکتی ۳۰۰ کشنده">
+              <!-- Circumference = 2 * pi * 42 = 263.89 -->
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#EDF0F3" stroke-width="16"></circle>
+              <!-- Moving 186/300 = 62% -> 163.6 -->
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#2E7D32" stroke-width="16" stroke-dasharray="163.6 263.89" transform="rotate(-90 60 60)"></circle>
+              <!-- Stopped 64/300 = 21.3% -> 56.3 -->
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#B7791F" stroke-width="16" stroke-dasharray="56.3 263.89" stroke-dashoffset="-163.6" transform="rotate(-90 60 60)"></circle>
+              <!-- Idling 28/300 = 9.3% -> 24.6 -->
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#7955A8" stroke-width="16" stroke-dasharray="24.6 263.89" stroke-dashoffset="-219.9" transform="rotate(-90 60 60)"></circle>
+              <!-- Offline 14/300 = 4.7% -> 12.3 -->
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#7D8791" stroke-width="16" stroke-dasharray="12.3 263.89" stroke-dashoffset="-244.5" transform="rotate(-90 60 60)"></circle>
+              <!-- Unknown 8/300 = 2.7% -> 7.1 -->
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#9CA3AF" stroke-width="16" stroke-dasharray="7.1 263.89" stroke-dashoffset="-256.8" transform="rotate(-90 60 60)"></circle>
+              <text x="60" y="57" text-anchor="middle" fill="#263442" font-family="Vazirmatn" font-size="18" font-weight="700">۳۰۰</text>
+              <text x="60" y="72" text-anchor="middle" fill="#556270" font-family="Vazirmatn" font-size="9">کل کشنده‌ها</text>
+            </svg>
+            <div class="flex-1 space-y-xs font-body text-body-md">
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-xs"><span class="w-2.5 h-2.5 rounded-sm bg-success"></span>در حال حرکت</span>
+                <span class="font-label text-label-md tabular-nums">۱۸۶</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-xs"><span class="w-2.5 h-2.5 rounded-sm bg-warning"></span>متوقف (خاموش)</span>
+                <span class="font-label text-label-md tabular-nums">۶۴</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-xs"><span class="w-2.5 h-2.5 rounded-sm bg-idling"></span>کارکرد درجا</span>
+                <span class="font-label text-label-md tabular-nums">۲۸</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-xs"><span class="w-2.5 h-2.5 rounded-sm bg-offline"></span>آفلاین</span>
+                <span class="font-label text-label-md tabular-nums">۱۴</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-xs"><span class="w-2.5 h-2.5 rounded-sm bg-unknown"></span>بدون داده معتبر</span>
+                <span class="font-label text-label-md tabular-nums">۸</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- ROW 2: Contractor Performance Comparison (6/12) + Actual vs Planned Container Movements (6/12) -->
+      <div class="grid grid-cols-12 gap-widget">
+        <!-- 6/12: Contractor performance -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="col-span-12 lg:col-span-6 bg-surface border border-border-standard rounded-sm overflow-hidden">
+          <header class="flex items-center justify-between px-widget py-sm bg-surface-secondary border-b border-border-divider">
+            <div class="flex items-center gap-toolbar">
+              <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">handshake</span>
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">مقایسه عملکرد پیمانکاران</h2>
+            </div>
+            <span class="font-label text-label-sm text-text-secondary">بر اساس تحقق برنامه و آمادگی فنی</span>
+          </header>
+          <div class="p-widget space-y-sm">
+            <div class="space-y-[3px]">
+              <div class="flex justify-between font-body text-body-md"><span>پیوند نیرو (۹۰ دستگاه)</span><span class="font-label tabular-nums">۹۵.۲٪</span></div>
+              <div class="h-2 bg-surface-table-header rounded-sm overflow-hidden"><div class="h-full bg-primary-action w-[95%]"></div></div>
+            </div>
+            <div class="space-y-[3px]">
+              <div class="flex justify-between font-body text-body-md"><span>افق چکاد (۸۰ دستگاه)</span><span class="font-label tabular-nums">۹۱.۴٪</span></div>
+              <div class="h-2 bg-surface-table-header rounded-sm overflow-hidden"><div class="h-full bg-primary-action w-[91%]"></div></div>
+            </div>
+            <div class="space-y-[3px]">
+              <div class="flex justify-between font-body text-body-md"><span>سینا (۶۰ دستگاه)</span><span class="font-label tabular-nums">۹۳.۸٪</span></div>
+              <div class="h-2 bg-surface-table-header rounded-sm overflow-hidden"><div class="h-full bg-primary-action w-[94%]"></div></div>
+            </div>
+            <div class="space-y-[3px]">
+              <div class="flex justify-between font-body text-body-md"><span>ناوگان ملکی (۳۰ دستگاه)</span><span class="font-label tabular-nums">۹۶.۰٪</span></div>
+              <div class="h-2 bg-surface-table-header rounded-sm overflow-hidden"><div class="h-full bg-success w-[96%]"></div></div>
+            </div>
+            <div class="space-y-[3px]">
+              <div class="flex justify-between font-body text-body-md"><span>پیمانکار نمونه (۴۰ دستگاه)</span><span class="font-label text-on-warning-container tabular-nums">۸۲.۵٪ (کاهش تعهد)</span></div>
+              <div class="h-2 bg-surface-table-header rounded-sm overflow-hidden"><div class="h-full bg-warning w-[82%]"></div></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 6/12: Actual vs planned container movements -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="col-span-12 lg:col-span-6 bg-surface border border-border-standard rounded-sm overflow-hidden">
+          <header class="flex items-center justify-between px-widget py-sm bg-surface-secondary border-b border-border-divider">
+            <div class="flex items-center gap-toolbar">
+              <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">bar_chart</span>
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">جابه‌جایی کانتینر: واقعی در برابر برنامه‌ریزی‌شده</h2>
+            </div>
+            <span class="font-label text-label-sm text-text-secondary tabular-nums">۱,۸۴۲ از ۲,۰۰۰ (۹۲.۱٪)</span>
+          </header>
+          <div class="p-widget">
+            <svg viewBox="0 0 460 155" class="w-full h-[155px]" role="img" aria-label="نمودار مقایسه جابه‌جایی واقعی و برنامه‌ریزی‌شده">
+              <g stroke="#E8EBEF" stroke-width="1">
+                <line x1="35" y1="20" x2="445" y2="20"></line><line x1="35" y1="55" x2="445" y2="55"></line><line x1="35" y1="90" x2="445" y2="90"></line><line x1="35" y1="125" x2="445" y2="125"></line>
+              </g>
+              <!-- Bars: Planned (#DCE1E6) vs Actual (#326A8C) -->
+              <rect x="55" y="35" width="16" height="90" fill="#DCE1E6" rx="2"></rect><rect x="73" y="42" width="16" height="83" fill="#326A8C" rx="2"></rect>
+              <rect x="130" y="25" width="16" height="100" fill="#DCE1E6" rx="2"></rect><rect x="148" y="30" width="16" height="95" fill="#326A8C" rx="2"></rect>
+              <rect x="205" y="20" width="16" height="105" fill="#DCE1E6" rx="2"></rect><rect x="223" y="28" width="16" height="97" fill="#326A8C" rx="2"></rect>
+              <rect x="280" y="30" width="16" height="95" fill="#DCE1E6" rx="2"></rect><rect x="298" y="38" width="16" height="87" fill="#326A8C" rx="2"></rect>
+              <rect x="355" y="40" width="16" height="85" fill="#DCE1E6" rx="2"></rect><rect x="373" y="50" width="16" height="75" fill="#326A8C" rx="2"></rect>
+              <g fill="#556270" font-family="Vazirmatn" font-size="10" text-anchor="middle">
+                <text x="72" y="142">۰۶-۰۸</text>
+                <text x="147" y="142">۰۸-۱۰</text>
+                <text x="222" y="142">۱۰-۱۲</text>
+                <text x="297" y="142">۱۲-۱۴</text>
+                <text x="372" y="142">۱۴-۱۴:۳۰</text>
+              </g>
+            </svg>
+          </div>
+        </article>
+      </div>
+
+      <!-- ROW 3: Operational Zone Congestion Map (7/12) + Critical Operational Issues (5/12) -->
+      <div class="grid grid-cols-12 gap-widget">
+        <!-- 7/12: Operational zone congestion map -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="col-span-12 lg:col-span-7 bg-surface border border-border-standard rounded-sm overflow-hidden">
+          <header class="flex items-center justify-between px-widget py-sm bg-surface-secondary border-b border-border-divider">
+            <div class="flex items-center gap-toolbar">
+              <span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">map</span>
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">نقشه تراکم مناطق عملیاتی ترمینال</h2>
+            </div>
+            <a href="../live-fleet-control/LiveFleetControlCenter.html" class="font-label text-label-sm text-primary-action">بازکردن مرکز کنترل زنده ←</a>
+          </header>
+          <div class="p-widget">
+            <svg viewBox="0 0 600 185" class="w-full h-[185px] bg-surface-secondary border border-border-divider rounded-sm" role="img" aria-label="شماتیک تراکم مناطق ترمینال کانتینری">
+              <!-- Port Water Edge -->
+              <rect x="0" y="0" width="600" height="24" fill="#EAF2F7"></rect>
+              <text x="300" y="16" text-anchor="middle" fill="#326A8C" font-family="Vazirmatn" font-size="10">اسکله و حوضچه کانتینری</text>
+              <!-- Roads -->
+              <line x1="0" y1="88" x2="600" y2="88" stroke="#DCE1E6" stroke-width="6"></line>
+              <line x1="300" y1="24" x2="300" y2="185" stroke="#DCE1E6" stroke-width="6"></line>
+              <!-- Zone: Loading A -->
+              <rect x="20" y="34" width="130" height="44" rx="3" fill="#FFF4DB" stroke="#B7791F" stroke-width="1.5"></rect>
+              <text x="85" y="53" text-anchor="middle" fill="#263442" font-family="Vazirmatn" font-size="10" font-weight="600">محوطه بارگیری A</text>
+              <text x="85" y="69" text-anchor="middle" fill="#7A4F10" font-family="Vazirmatn" font-size="9">۲۱ خودرو • ۱۹ دقیقه انتظار</text>
+              <!-- Zone: Loading B (Congested) -->
+              <rect x="165" y="34" width="125" height="44" rx="3" fill="#FDECEC" stroke="#C62828" stroke-width="1.5"></rect>
+              <text x="227" y="53" text-anchor="middle" fill="#8E1B1B" font-family="Vazirmatn" font-size="10" font-weight="600">محوطه بارگیری B (پرتراکم)</text>
+              <text x="227" y="69" text-anchor="middle" fill="#8E1B1B" font-family="Vazirmatn" font-size="9">۳۴ خودرو • ۲۸ دقیقه انتظار</text>
+              <!-- Zone: Unloading C -->
+              <rect x="315" y="34" width="130" height="44" rx="3" fill="#E8F5E9" stroke="#2E7D32" stroke-width="1.5"></rect>
+              <text x="380" y="53" text-anchor="middle" fill="#1B5E20" font-family="Vazirmatn" font-size="10" font-weight="600">محوطه تخلیه C</text>
+              <text x="380" y="69" text-anchor="middle" fill="#1B5E20" font-family="Vazirmatn" font-size="9">۱۲ خودرو • ۸ دقیقه انتظار</text>
+              <!-- Zone: Depot -->
+              <rect x="460" y="34" width="120" height="44" rx="3" fill="#EAF2F7" stroke="#326A8C" stroke-width="1.2"></rect>
+              <text x="520" y="58" text-anchor="middle" fill="#192B3A" font-family="Vazirmatn" font-size="10" font-weight="600">دپوی کانتینر</text>
+              <!-- Lower Zones -->
+              <rect x="20" y="102" width="110" height="40" rx="3" fill="#FFFFFF" stroke="#DCE1E6"></rect>
+              <text x="75" y="125" text-anchor="middle" fill="#263442" font-family="Vazirmatn" font-size="10">پارکینگ کشنده‌ها</text>
+              <rect x="145" y="102" width="110" height="40" rx="3" fill="#FFFFFF" stroke="#DCE1E6"></rect>
+              <text x="200" y="125" text-anchor="middle" fill="#263442" font-family="Vazirmatn" font-size="10">تعمیرگاه مرکزی (۱۲)</text>
+              <rect x="320" y="102" width="100" height="40" rx="3" fill="#FFFFFF" stroke="#DCE1E6"></rect>
+              <text x="370" y="125" text-anchor="middle" fill="#263442" font-family="Vazirmatn" font-size="10">جایگاه سوخت</text>
+              <rect x="435" y="102" width="145" height="40" rx="3" fill="#FDECEC" stroke="#C62828" stroke-dasharray="4 2"></rect>
+              <text x="507" y="125" text-anchor="middle" fill="#8E1B1B" font-family="Vazirmatn" font-size="10">محدوده ممنوعه</text>
+              <!-- Gates -->
+              <rect x="240" y="152" width="120" height="24" rx="3" fill="#E8F5E9" stroke="#2E7D32"></rect>
+              <text x="300" y="168" text-anchor="middle" fill="#1B5E20" font-family="Vazirmatn" font-size="9">دروازه ورود / خروج (۴ خودرو • ۳ دقیقه)</text>
+            </svg>
+          </div>
+        </article>
+
+        <!-- 5/12: Critical operational issues -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="col-span-12 lg:col-span-5 bg-surface border border-border-standard rounded-sm overflow-hidden">
+          <header class="flex items-center justify-between px-widget py-sm bg-surface-secondary border-b border-border-divider">
+            <div class="flex items-center gap-toolbar">
+              <span class="material-symbols-outlined text-[16px] text-critical" aria-hidden="true">warning</span>
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-text-primary">مسائل بحرانی عملیات</h2>
+            </div>
+            <span class="font-label text-label-sm text-on-critical-container bg-critical-container px-xs rounded-sm">۸ مورد فعال</span>
+          </header>
+          <div class="divide-y divide-border-divider">
+            <div class="p-sm flex items-center justify-between hover:bg-surface-hover">
+              <div>
+                <div class="font-label text-label-md text-text-primary">افت فشار روغن موتور (<span dir="ltr" class="font-code text-primary-action">HOVA 5841</span>)</div>
+                <div class="font-label text-label-sm text-text-secondary">ثبت 0.8 bar — نیازمند بررسی فنی • افق چکاد</div>
+              </div>
+              <a href="../vehicle-360-profile/Vehicle360Profile.html" class="px-sm py-xs rounded-sm border border-border-input font-label text-label-sm text-primary-action hover:bg-primary-light">پرونده</a>
+            </div>
+            <div class="p-sm flex items-center justify-between hover:bg-surface-hover">
+              <div>
+                <div class="font-label text-label-md text-text-primary">صف و تراکم شدید در محوطه بارگیری B</div>
+                <div class="font-label text-label-sm text-text-secondary">۳۴ کشنده حاضر • متوسط انتظار ۲۸ دقیقه</div>
+              </div>
+              <a href="../live-fleet-control/LiveFleetControlCenter.html" class="px-sm py-xs rounded-sm border border-border-input font-label text-label-sm text-primary-action hover:bg-primary-light">نقشه</a>
+            </div>
+            <div class="p-sm flex items-center justify-between hover:bg-surface-hover">
+              <div>
+                <div class="font-label text-label-md text-text-primary">افزایش مصرف سوخت تخمینی درجا — پیمانکار نمونه</div>
+                <div class="font-label text-label-sm text-text-secondary">۲۲٪ بالاتر از میانگین ناوگان در شیفت روز</div>
+              </div>
+              <a href="#fuel-report" class="px-sm py-xs rounded-sm border border-border-input font-label text-label-sm text-primary-action hover:bg-primary-light">گزارش</a>
+            </div>
+            <div class="p-sm flex items-center justify-between hover:bg-surface-hover">
+              <div>
+                <div class="font-label text-label-md text-text-primary">۸ کشنده دارای سرویس دوره‌ای معوق (PM)</div>
+                <div class="font-label text-label-sm text-text-secondary">از جمله HOVA 7529 و SHACMAN 203</div>
+              </div>
+              <a href="#pm-report" class="px-sm py-xs rounded-sm border border-border-input font-label text-label-sm text-primary-action hover:bg-primary-light">برنامه PM</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- ROW 4: Cost structure analysis + Fuel consumption trend + Technical readiness trend -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-widget">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface border border-border-standard rounded-sm overflow-hidden">
+          <header class="px-widget py-sm bg-surface-secondary border-b border-border-divider flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-text-primary">تحلیل ساختار هزینه (ماه جاری)</h2>
+            <span class="font-label text-label-sm text-text-secondary">۸.۴ میلیارد تومان</span>
+          </header>
+          <div class="p-widget space-y-xs font-body text-body-md">
+            <div class="flex justify-between"><span>کارکرد پیمانکاران</span><span class="font-label tabular-nums">۵.۲ م.ت (۶۱.۹٪)</span></div>
+            <div class="flex justify-between"><span>سوخت مصرفی واقعی</span><span class="font-label tabular-nums">۱.۶ م.ت (۱۹.۰٪)</span></div>
+            <div class="flex justify-between"><span>نگهداری و تعمیرات</span><span class="font-label tabular-nums">۸۲۰ م.ت (۹.۸٪)</span></div>
+            <div class="flex justify-between text-on-warning-container"><span>هزینه تخمینی غیرمولد</span><span class="font-label tabular-nums">۷۸۰ م.ت (۹.۳٪)</span></div>
+          </div>
+        </article>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface border border-border-standard rounded-sm overflow-hidden">
+          <header class="px-widget py-sm bg-surface-secondary border-b border-border-divider flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-text-primary">روند مصرف سوخت (۷ روزه)</h2>
+            <span class="font-label text-label-sm text-text-secondary">امروز: ۴,۸۵۰ لیتر</span>
+          </header>
+          <div class="p-widget">
+            <svg viewBox="0 0 300 85" class="w-full h-[85px]" role="img" aria-label="روند مصرف سوخت">
+              <polyline fill="none" stroke="#326A8C" stroke-width="2" points="20,45 65,38 110,42 155,30 200,34 245,28 285,32"></polyline>
+              <polyline fill="none" stroke="#7955A8" stroke-width="1.5" stroke-dasharray="3 2" points="20,68 65,65 110,67 155,62 200,64 245,60 285,63"></polyline>
+              <text x="20" y="80" fill="#556270" font-size="9" font-family="Vazirmatn">شنبه</text>
+              <text x="155" y="80" fill="#556270" font-size="9" font-family="Vazirmatn">سه‌شنبه</text>
+              <text x="275" y="80" fill="#556270" font-size="9" font-family="Vazirmatn">امروز</text>
+            </svg>
+          </div>
+        </article>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface border border-border-standard rounded-sm overflow-hidden">
+          <header class="px-widget py-sm bg-surface-secondary border-b border-border-divider flex items-center justify-between">
+            <h2 class="font-headline text-headline-sm text-text-primary">روند آمادگی فنی ناوگان</h2>
+            <span class="font-label text-label-sm text-success">۹۲.۰٪ (۲۷۶ دستگاه)</span>
+          </header>
+          <div class="p-widget">
+            <svg viewBox="0 0 300 85" class="w-full h-[85px]" role="img" aria-label="روند آمادگی فنی">
+              <line x1="15" y1="25" x2="285" y2="25" stroke="#8B95A1" stroke-dasharray="3 3" stroke-width="1"></line>
+              <polyline fill="none" stroke="#2E7D32" stroke-width="2" points="20,42 65,39 110,37 155,35 200,34 245,31 285,29"></polyline>
+              <text x="20" y="80" fill="#556270" font-size="9" font-family="Vazirmatn">۹۰.۲٪</text>
+              <text x="155" y="80" fill="#556270" font-size="9" font-family="Vazirmatn">۹۱.۴٪</text>
+              <text x="270" y="80" fill="#2E7D32" font-size="9" font-family="Vazirmatn">۹۲.۰٪</text>
+            </svg>
+          </div>
+        </article>
+      </div>
+
+      <!-- BOTTOM SECTION: COMPACT MANAGEMENT ATTENTION TABLE -->
+      <section aria-label="جدول موارد نیازمند توجه مدیریت">
+        <div class="flex items-center justify-between mb-xs">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-text-primary">موارد نیازمند توجه مدیریت</h2>
+          <span class="font-label text-label-sm text-text-secondary">نمایش ۵ مورد اولویت‌دار</span>
+        </div>
+
+        <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="border border-border-standard rounded-sm overflow-x-auto bg-surface">
+          <table class="w-full border-collapse text-right">
+            <thead class="bg-surface-table-header border-b border-border-standard">
+              <tr class="h-[34px]">
+                <th scope="col" class="px-widget py-xs font-label text-label-md text-on-surface-table-header whitespace-nowrap">اولویت</th>
+                <th scope="col" class="px-widget py-xs font-label text-label-md text-on-surface-table-header whitespace-nowrap">موضوع</th>
+                <th scope="col" class="px-widget py-xs font-label text-label-md text-on-surface-table-header whitespace-nowrap">واحد مسئول</th>
+                <th scope="col" class="px-widget py-xs font-label text-label-md text-on-surface-table-header whitespace-nowrap">خودرو یا پیمانکار</th>
+                <th scope="col" class="px-widget py-xs font-label text-label-md text-on-surface-table-header whitespace-nowrap">اثر احتمالی</th>
+                <th scope="col" class="px-widget py-xs font-label text-label-md text-on-surface-table-header whitespace-nowrap">زمان شناسایی</th>
+                <th scope="col" class="px-widget py-xs font-label text-label-md text-on-surface-table-header whitespace-nowrap">وضعیت</th>
+                <th scope="col" class="px-widget py-xs font-label text-label-md text-on-surface-table-header whitespace-nowrap">عملیات</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border-divider">
+              <tr class="h-[32px] hover:bg-surface-hover">
+                <td class="px-widget py-xs"><span class="inline-block px-xs py-[1px] rounded-sm bg-critical-container text-on-critical-container font-label text-label-sm">بحرانی</span></td>
+                <td class="px-widget py-xs font-body text-body-md">افت فشار روغن کشنده HOVA 5841</td>
+                <td class="px-widget py-xs font-body text-body-md text-text-secondary">نگهداری و تعمیرات</td>
+                <td class="px-widget py-xs"><a href="../vehicle-360-profile/Vehicle360Profile.html" dir="ltr" class="font-code text-code-sm text-primary-action hover:underline">HOVA 5841</a></td>
+                <td class="px-widget py-xs font-body text-body-md text-text-secondary">نیازمند بررسی فنی موتور</td>
+                <td class="px-widget py-xs tabular-nums"><span dir="ltr" class="font-code text-code-xs text-text-secondary">14:18</span></td>
+                <td class="px-widget py-xs"><span class="font-label text-label-sm text-on-critical-container">بررسی‌نشده</span></td>
+                <td class="px-widget py-xs"><a href="../vehicle-360-profile/Vehicle360Profile.html" class="font-label text-label-sm text-primary-action hover:underline">مشاهده پرونده</a></td>
+              </tr>
+              <tr class="h-[32px] hover:bg-surface-hover">
+                <td class="px-widget py-xs"><span class="inline-block px-xs py-[1px] rounded-sm bg-critical-container text-on-critical-container font-label text-label-sm">بالا</span></td>
+                <td class="px-widget py-xs font-body text-body-md">افزایش توقفات منطقه بارگیری B</td>
+                <td class="px-widget py-xs font-body text-body-md text-text-secondary">مرکز عملیات ترمینال</td>
+                <td class="px-widget py-xs font-body text-body-md">محوطه بارگیری B</td>
+                <td class="px-widget py-xs font-body text-body-md text-text-secondary">کاهش تحقق برنامه شیفت</td>
+                <td class="px-widget py-xs tabular-nums"><span dir="ltr" class="font-code text-code-xs text-text-secondary">13:55</span></td>
+                <td class="px-widget py-xs"><span class="font-label text-label-sm text-primary-action">در حال پیگیری</span></td>
+                <td class="px-widget py-xs"><a href="../live-fleet-control/LiveFleetControlCenter.html" class="font-label text-label-sm text-primary-action hover:underline">مشاهده نقشه</a></td>
+              </tr>
+              <tr class="h-[32px] hover:bg-surface-hover">
+                <td class="px-widget py-xs"><span class="inline-block px-xs py-[1px] rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm">متوسط</span></td>
+                <td class="px-widget py-xs font-body text-body-md">افزایش مصرف سوخت پیمانکار نمونه</td>
+                <td class="px-widget py-xs font-body text-body-md text-text-secondary">مدیریت سوخت و انرژی</td>
+                <td class="px-widget py-xs font-body text-body-md">پیمانکار نمونه</td>
+                <td class="px-widget py-xs font-body text-body-md text-text-secondary">افزایش هزینه تخمینی درجا</td>
+                <td class="px-widget py-xs tabular-nums"><span dir="ltr" class="font-code text-code-xs text-text-secondary">12:40</span></td>
+                <td class="px-widget py-xs"><span class="font-label text-label-sm text-text-secondary">ارجاع‌شده</span></td>
+                <td class="px-widget py-xs"><a href="#fuel" class="font-label text-label-sm text-primary-action hover:underline">گزارش سوخت</a></td>
+              </tr>
+              <tr class="h-[32px] hover:bg-surface-hover">
+                <td class="px-widget py-xs"><span class="inline-block px-xs py-[1px] rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm">متوسط</span></td>
+                <td class="px-widget py-xs font-body text-body-md">تأخیر در انجام سرویس دوره‌ای</td>
+                <td class="px-widget py-xs font-body text-body-md text-text-secondary">تعمیرگاه مرکزی</td>
+                <td class="px-widget py-xs"><span dir="ltr" class="font-code text-code-sm text-primary-action">HOVA 7529</span></td>
+                <td class="px-widget py-xs font-body text-body-md text-text-secondary">کاهش آمادگی فنی ناوگان</td>
+                <td class="px-widget py-xs tabular-nums"><span dir="ltr" class="font-code text-code-xs text-text-secondary">11:15</span></td>
+                <td class="px-widget py-xs"><span class="font-label text-label-sm text-text-secondary">برنامه‌ریزی‌شده</span></td>
+                <td class="px-widget py-xs"><a href="../vehicle-360-profile/Vehicle360Profile.html" class="font-label text-label-sm text-primary-action hover:underline">ثبت سرویس</a></td>
+              </tr>
+              <tr class="h-[32px] hover:bg-surface-hover">
+                <td class="px-widget py-xs"><span class="inline-block px-xs py-[1px] rounded-sm bg-info-container text-on-info-container font-label text-label-sm">نظارتی</span></td>
+                <td class="px-widget py-xs font-body text-body-md">کاهش تحقق تعهدات پیمانکار</td>
+                <td class="px-widget py-xs font-body text-body-md text-text-secondary">کنترل پیمانکاران</td>
+                <td class="px-widget py-xs font-body text-body-md">پیمانکار نمونه</td>
+                <td class="px-widget py-xs font-body text-body-md text-text-secondary">جریمه قراردادی شیفت</td>
+                <td class="px-widget py-xs tabular-nums"><span dir="ltr" class="font-code text-code-xs text-text-secondary">10:05</span></td>
+                <td class="px-widget py-xs"><span class="font-label text-label-sm text-primary-action">در حال بررسی</span></td>
+                <td class="px-widget py-xs"><a href="#contractors" class="font-label text-label-sm text-primary-action hover:underline">صورت‌وضعیت</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const toggleBtn = document.getElementById('sidebar-toggle');
+      const sidebar = document.getElementById('app-sidebar');
+      const labels = document.querySelectorAll('.sidebar-label');
+      if (toggleBtn && sidebar) {
+        toggleBtn.addEventListener('click', () => {
+          const isCollapsed = sidebar.classList.contains('w-[48px]');
+          if (isCollapsed) {
+            sidebar.classList.remove('w-[48px]');
+            sidebar.classList.add('w-[224px]');
+            labels.forEach(el => el.classList.remove('hidden'));
+          } else {
+            sidebar.classList.remove('w-[224px]');
+            sidebar.classList.add('w-[48px]');
+            labels.forEach(el => el.classList.add('hidden'));
+          }
+        });
+      }
+      const searchInput = document.getElementById('global-search-input');
+      const searchDropdown = document.getElementById('global-search-dropdown');
+      if (searchInput && searchDropdown) {
+        searchInput.addEventListener('focus', () => searchDropdown.classList.remove('hidden'));
+        document.addEventListener('click', (e) => {
+          if (!searchInput.contains(e.target) && !searchDropdown.contains(e.target)) {
+            searchDropdown.classList.add('hidden');
+          }
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

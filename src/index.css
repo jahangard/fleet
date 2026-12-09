@@ -1,0 +1,180 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #24384B;
+  --color-on-primary: #FFFFFF;
+  --color-primary-dark: #192B3A;
+  --color-on-primary-dark: #FFFFFF;
+  --color-primary-action: #326A8C;
+  --color-on-primary-action: #FFFFFF;
+  --color-primary-hover: #285875;
+  --color-on-primary-hover: #FFFFFF;
+  --color-primary-light: #EAF2F7;
+  --color-on-primary-light: #24384B;
+
+  --color-surface-app: #F4F6F8;
+  --color-surface: #FFFFFF;
+  --color-on-surface: #263442;
+  --color-surface-secondary: #F8F9FB;
+  --color-on-surface-secondary: #263442;
+  --color-surface-table-header: #EDF0F3;
+  --color-on-surface-table-header: #263442;
+  --color-surface-hover: #F1F5F9;
+  --color-surface-selected: #E7F0F7;
+  --color-on-surface-selected: #24384B;
+
+  --color-border-standard: #DCE1E6;
+  --color-border-input: #D8DDE3;
+  --color-border-divider: #E8EBEF;
+  --color-border-focus: #7297B4;
+
+  --color-text-primary: #263442;
+  --color-text-secondary: #556270;
+  --color-text-muted: #8B95A1;
+  --color-text-disabled: #AAB3BD;
+
+  --color-success: #2E7D32;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #E8F5E9;
+  --color-on-success-container: #1B5E20;
+
+  --color-warning: #B7791F;
+  --color-on-warning: #13212C;
+  --color-warning-container: #FFF4DB;
+  --color-on-warning-container: #7A4F10;
+
+  --color-critical: #C62828;
+  --color-on-critical: #FFFFFF;
+  --color-critical-container: #FDECEC;
+  --color-on-critical-container: #8E1B1B;
+
+  --color-info: #326A8C;
+  --color-on-info: #FFFFFF;
+  --color-info-container: #EAF2F7;
+  --color-on-info-container: #192B3A;
+
+  --color-idling: #7955A8;
+  --color-on-idling: #FFFFFF;
+  --color-idling-container: #F3EEF9;
+  --color-on-idling-container: #4A2E70;
+
+  --color-offline: #7D8791;
+  --color-unknown: #9CA3AF;
+
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  --spacing-xs: 4px;
+  --spacing-toolbar: 6px;
+  --spacing-sm: 8px;
+  --spacing-widget: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+
+  --font-kpi: "Vazirmatn", system-ui, sans-serif;
+  --font-headline: "Vazirmatn", system-ui, sans-serif;
+  --font-body: "Vazirmatn", system-ui, sans-serif;
+  --font-label: "Vazirmatn", system-ui, sans-serif;
+  --font-code: "Fira Sans", ui-monospace, monospace;
+
+  --text-kpi-executive: 30px;
+  --text-kpi-executive--line-height: 36px;
+  --text-kpi-value: 24px;
+  --text-kpi-value--line-height: 30px;
+  --text-headline-lg: 18px;
+  --text-headline-lg--line-height: 24px;
+  --text-headline-md: 14px;
+  --text-headline-md--line-height: 20px;
+  --text-headline-sm: 13px;
+  --text-headline-sm--line-height: 18px;
+  --text-body-md: 12px;
+  --text-body-md--line-height: 18px;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 16px;
+  --text-code-sm: 12px;
+  --text-code-sm--line-height: 16px;
+  --text-code-xs: 11px;
+  --text-code-xs--line-height: 14px;
+
+  --transition-duration-state-change: 100ms;
+  --transition-duration-panel-slide: 200ms;
+}
+
+@layer base {
+  body {
+    font-family: "Vazirmatn", system-ui, sans-serif;
+    font-size: 12px;
+    line-height: 18px;
+    color: #263442;
+    background-color: #F4F6F8;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.leaflet-container {
+  font-family: "Vazirmatn", system-ui, sans-serif;
+  background-color: #E3E7EC;
+  z-index: 0;
+}
+
+.leaflet-control-attribution {
+  font-size: 10px !important;
+  direction: ltr;
+  background: rgba(255, 255, 255, 0.85) !important;
+}
+
+.nexora-vehicle-div-icon {
+  background: transparent;
+  border: none;
+  overflow: visible !important;
+}
+
+@keyframes nexora-ripple {
+  0% {
+    transform: scale(0.38);
+    opacity: 0.96;
+  }
+  65% {
+    transform: scale(1.55);
+    opacity: 0.36;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+.nexora-wave-ring {
+  position: absolute;
+  inset: -12px;
+  border-radius: 9999px;
+  border: 2.5px solid;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: nexora-ripple 1.95s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.nexora-wave-ring-delay {
+  animation-delay: 0.65s;
+}
+
+.nexora-wave-ring-delay-2 {
+  animation-delay: 1.3s;
+}
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+}

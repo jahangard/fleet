@@ -1,0 +1,749 @@
+<!DOCTYPE html><html lang="fa" dir="rtl" class="overflow-x-hidden"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مرکز کنترل زنده ناوگان — نکسورا</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ec88237ac88e7764===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#24384B',
+        'on-primary': '#FFFFFF',
+        'primary-dark': '#192B3A',
+        'on-primary-dark': '#FFFFFF',
+        'primary-action': '#326A8C',
+        'on-primary-action': '#FFFFFF',
+        'primary-hover': '#285875',
+        'on-primary-hover': '#FFFFFF',
+        'primary-light': '#EAF2F7',
+        'on-primary-light': '#24384B',
+        'surface-app': '#F4F6F8',
+        'surface': '#FFFFFF',
+        'on-surface': '#263442',
+        'surface-secondary': '#F8F9FB',
+        'on-surface-secondary': '#263442',
+        'surface-table-header': '#EDF0F3',
+        'on-surface-table-header': '#263442',
+        'surface-hover': '#F1F5F9',
+        'surface-selected': '#E7F0F7',
+        'on-surface-selected': '#24384B',
+        'border-standard': '#DCE1E6',
+        'border-input': '#D8DDE3',
+        'border-divider': '#E8EBEF',
+        'border-focus': '#7297B4',
+        'text-primary': '#263442',
+        'text-secondary': '#556270',
+        'text-muted': '#8B95A1',
+        'text-disabled': '#AAB3BD',
+        'success': '#2E7D32',
+        'on-success': '#FFFFFF',
+        'success-container': '#E8F5E9',
+        'on-success-container': '#1B5E20',
+        'warning': '#B7791F',
+        'on-warning': '#13212C',
+        'warning-container': '#FFF4DB',
+        'on-warning-container': '#7A4F10',
+        'critical': '#C62828',
+        'on-critical': '#FFFFFF',
+        'critical-container': '#FDECEC',
+        'on-critical-container': '#8E1B1B',
+        'info': '#326A8C',
+        'on-info': '#FFFFFF',
+        'info-container': '#EAF2F7',
+        'on-info-container': '#192B3A',
+        'idling': '#7955A8',
+        'on-idling': '#FFFFFF',
+        'idling-container': '#F3EEF9',
+        'on-idling-container': '#4A2E70',
+        'offline': '#7D8791',
+        'unknown': '#9CA3AF',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'md': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'toolbar': '6px',
+        'sm': '8px',
+        'widget': '12px',
+        'md': '16px',
+        'lg': '24px',
+      },
+      fontFamily: {
+        'kpi': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+        'code': ['"Fira Sans"', 'monospace'],
+      },
+      fontSize: {
+        'kpi-executive': ['30px', { lineHeight: '36px', fontWeight: '700' }],
+        'kpi-value': ['24px', { lineHeight: '30px', fontWeight: '700' }],
+        'headline-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'headline-md': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'headline-sm': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+        'body-md': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', fontWeight: '400' }],
+        'code-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'code-xs': ['11px', { lineHeight: '14px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'panel-slide': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&amp;family=Fira+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-surface-app text-text-primary font-body text-body-md min-h-screen w-full flex flex-col overflow-x-hidden">
+
+  <!-- GLOBAL TOP HEADER (Identical Shell) -->
+  <header class="h-[52px] bg-primary text-on-primary border-b border-primary-dark px-md flex items-center justify-between shrink-0 z-30">
+    <div class="flex items-center gap-widget">
+      <a href="../executive-dashboard/ExecutiveDashboard.html" class="flex items-center gap-sm pl-sm border-l border-primary-dark">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="24" height="24" rx="4" fill="#326A8C"></rect>
+          <path d="M8 19V9L14 14L20 9V19" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+          <circle cx="14" cy="19" r="1.5" fill="#EAF2F7"></circle>
+        </svg>
+        <div class="leading-tight">
+          <div class="font-headline text-headline-sm text-on-primary">نکسورا</div>
+          <div class="font-label text-label-sm text-primary-light">سامانه کنترل ناوگان</div>
+        </div>
+      </a>
+
+      <div class="flex items-center gap-xs bg-primary-dark px-sm h-8 rounded-sm border border-primary-action/40">
+        <span class="material-symbols-outlined text-[14px] text-primary-light" aria-hidden="true">domain</span>
+        <select aria-label="سازمان جاری" class="bg-transparent border-0 text-on-primary font-label text-label-md py-0 pr-0 pl-md focus:ring-0 cursor-pointer">
+          <option class="text-text-primary bg-surface">شرکت بهره‌برداری ترمینال کانتینری</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-xs bg-primary-dark px-sm h-8 rounded-sm border border-primary-action/40">
+        <span class="material-symbols-outlined text-[14px] text-primary-light" aria-hidden="true">local_shipping</span>
+        <select aria-label="انتخاب ناوگان" class="bg-transparent border-0 text-on-primary font-label text-label-md py-0 pr-0 pl-md focus:ring-0 cursor-pointer">
+          <option class="text-text-primary bg-surface">تمام ناوگان (۳۰۰)</option>
+          <option class="text-text-primary bg-surface">ناوگان ملکی (۳۰)</option>
+          <option class="text-text-primary bg-surface">پیمانکاران (۲۷۰)</option>
+        </select>
+      </div>
+
+      <div class="relative w-[260px]">
+        <span class="material-symbols-outlined text-[16px] text-primary-light absolute right-sm top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search" placeholder="جست‌وجوی خودرو، راننده، پیمانکار یا رویداد..." class="w-full h-8 pr-8 pl-sm rounded-sm bg-primary-dark border border-primary-action/50 text-on-primary placeholder:text-primary-light/70 font-body text-body-md focus:outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus:border-border-focus">
+      </div>
+    </div>
+
+    <div class="flex items-center gap-sm">
+      <div class="hidden xl:flex items-center gap-xs px-sm h-[26px] rounded-sm bg-primary-dark border border-primary-action/40">
+        <span class="font-label text-label-sm text-primary-light">داده‌های آزمایشی</span>
+        <span class="text-primary-light/50">|</span>
+        <span dir="ltr" class="font-code text-code-xs text-on-primary tabular-nums">1405/09/17 14:30</span>
+      </div>
+      <div class="flex items-center gap-xs px-sm h-[26px] rounded-sm bg-primary-dark">
+        <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+        <span class="font-label text-label-sm text-on-primary">متصل</span>
+      </div>
+      <button type="button" aria-label="هشدارها (۸ مورد)" class="relative inline-flex items-center justify-center w-[30px] h-[30px] rounded-sm hover:bg-primary-dark">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+        <span class="absolute -top-0.5 -left-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-critical text-on-critical font-label text-[10px] flex items-center justify-center tabular-nums">۸</span>
+      </button>
+      <button type="button" aria-label="پیام‌های سیستم" class="inline-flex items-center justify-center w-[30px] h-[30px] rounded-sm hover:bg-primary-dark">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">mail</span>
+      </button>
+      <button type="button" aria-label="نمای تمام‌صفحه" class="inline-flex items-center justify-center w-[30px] h-[30px] rounded-sm hover:bg-primary-dark">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fullscreen</span>
+      </button>
+      <button type="button" aria-label="راهنما" class="inline-flex items-center justify-center w-[30px] h-[30px] rounded-sm hover:bg-primary-dark">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">help</span>
+      </button>
+      <div class="flex items-center gap-xs pr-sm border-r border-primary-dark">
+        <div class="w-[28px] h-[28px] rounded-full bg-primary-action text-on-primary-action flex items-center justify-center font-label text-label-sm">م‌ر</div>
+        <div class="hidden lg:block leading-tight">
+          <div class="font-label text-label-sm text-on-primary">مهندس رضایی</div>
+          <div class="font-label text-[10px] text-primary-light">مدیر عملیات</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- WORKSPACE BODY (Sidebar + Full-Height Map Workspace) -->
+  <div class="flex flex-1 min-h-[calc(100vh-52px-26px)]">
+
+    <!-- RIGHT SIDEBAR (Collapsed or Compact 224px) -->
+    <aside id="app-sidebar" class="w-[224px] bg-surface border-l border-border-standard flex flex-col shrink-0 transition-all duration-panel-slide">
+      <div class="flex items-center justify-between px-widget py-sm border-b border-border-divider">
+        <span class="sidebar-label font-label text-label-sm text-text-secondary">منوی اصلی سامانه</span>
+        <button id="sidebar-toggle" type="button" aria-label="جمع‌کردن منو" class="inline-flex items-center justify-center w-[24px] h-[24px] rounded-sm hover:bg-surface-hover text-text-secondary cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">menu_open</span>
+        </button>
+      </div>
+      <nav aria-label="ناوبری اصلی" class="flex-1 overflow-y-auto py-xs px-xs space-y-[2px]">
+        <a href="../executive-dashboard/ExecutiveDashboard.html" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">dashboard</span><span class="sidebar-label">داشبورد مدیریتی</span></span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+
+        <!-- 2. مرکز کنترل زنده (Active & Expanded) -->
+        <div>
+          <button type="button" class="w-full flex items-center justify-between px-sm py-[6px] rounded-sm bg-primary-light text-primary border-r-2 border-primary-action font-label text-label-md">
+            <span class="flex items-center gap-sm"><span class="material-symbols-outlined text-[16px] text-primary-action" aria-hidden="true">my_location</span><span class="sidebar-label">مرکز کنترل زنده</span></span>
+            <span class="sidebar-label material-symbols-outlined text-[14px]" aria-hidden="true">expand_less</span>
+          </button>
+          <div class="sidebar-label pr-md py-[2px] space-y-[1px]">
+            <a href="LiveFleetControlCenter.html" class="block px-sm py-[4px] rounded-sm bg-surface-selected text-primary font-label text-label-sm">نقشه زنده ناوگان</a>
+            <a href="#sensors" class="block px-sm py-[4px] rounded-sm text-text-secondary hover:bg-surface-hover font-body text-label-sm">مانیتورینگ سنسورها</a>
+            <a href="#alarms" class="block px-sm py-[4px] rounded-sm text-text-secondary hover:bg-surface-hover font-body text-label-sm">مرکز هشدارها</a>
+            <a href="#wallboard" class="block px-sm py-[4px] rounded-sm text-text-secondary hover:bg-surface-hover font-body text-label-sm">نمای اتاق کنترل</a>
+          </div>
+        </div>
+
+        <a href="../vehicle-360-profile/Vehicle360Profile.html" class="flex items-center justify-between px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md">
+          <span class="flex items-center gap-sm"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">local_shipping</span><span class="sidebar-label">مدیریت ناوگان</span></span>
+          <span class="sidebar-label material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">expand_more</span>
+        </a>
+        <a href="#zones" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">layers</span><span class="sidebar-label">مدیریت مناطق</span></a>
+        <a href="#history" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">route</span><span class="sidebar-label">تاریخچه و تردد</span></a>
+        <a href="#operations" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">assignment</span><span class="sidebar-label">مدیریت عملیات</span></a>
+        <a href="#fuel" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">local_gas_station</span><span class="sidebar-label">مدیریت سوخت</span></a>
+        <a href="#maintenance" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">build</span><span class="sidebar-label">نگهداری و سلامت ناوگان</span></a>
+        <a href="#safety" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">verified_user</span><span class="sidebar-label">ایمنی و کنترل</span></a>
+        <a href="#contractors" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">handshake</span><span class="sidebar-label">کنترل پیمانکاران</span></a>
+        <a href="#reports" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">bar_chart</span><span class="sidebar-label">گزارش‌ها و تحلیل‌ها</span></a>
+        <a href="#bi" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">insights</span><span class="sidebar-label">هوش تجاری</span></a>
+        <a href="#ai" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">psychology</span><span class="sidebar-label">هوش مصنوعی</span></a>
+        <a href="#settings" class="flex items-center gap-sm px-sm py-[6px] rounded-sm text-text-primary hover:bg-surface-hover font-label text-label-md"><span class="material-symbols-outlined text-[16px] text-text-secondary" aria-hidden="true">settings</span><span class="sidebar-label">تنظیمات</span></a>
+      </nav>
+    </aside>
+
+    <!-- MAIN FULL-BLEED CONTROL WORKSPACE (Zero page padding) -->
+    <main class="flex-1 min-w-0 flex flex-col">
+
+      <!-- 12.01 TOP STATUS TOOLBAR -->
+      <div class="bg-surface border-b border-border-standard px-sm py-xs flex flex-wrap items-center justify-between gap-sm shrink-0">
+        <!-- Status Filter Chips -->
+        <div class="flex flex-wrap items-center gap-xs" role="group" aria-label="فیلتر وضعیت ناوگان">
+          <button type="button" data-status-filter="all" class="status-filter-btn h-[26px] px-sm rounded-sm bg-primary text-on-primary font-label text-label-sm tabular-nums cursor-pointer">همه: ۳۰۰</button>
+          <button type="button" data-status-filter="moving" class="status-filter-btn h-[26px] px-sm rounded-sm bg-success-container text-on-success-container border border-success/30 font-label text-label-sm flex items-center gap-xs tabular-nums cursor-pointer">
+            <span class="w-2 h-2 rounded-full bg-success"></span>حرکت: ۱۸۶
+          </button>
+          <button type="button" data-status-filter="stopped" class="status-filter-btn h-[26px] px-sm rounded-sm bg-warning-container text-on-warning-container border border-warning/30 font-label text-label-sm flex items-center gap-xs tabular-nums cursor-pointer">
+            <span class="w-2 h-2 rounded-full bg-warning"></span>متوقف: ۶۴
+          </button>
+          <button type="button" data-status-filter="idling" class="status-filter-btn h-[26px] px-sm rounded-sm bg-idling-container text-on-idling-container border border-idling/30 font-label text-label-sm flex items-center gap-xs tabular-nums cursor-pointer">
+            <span class="w-2 h-2 rounded-full bg-idling"></span>درجا: ۲۸
+          </button>
+          <button type="button" data-status-filter="offline" class="status-filter-btn h-[26px] px-sm rounded-sm bg-surface-secondary text-text-secondary border border-border-standard font-label text-label-sm flex items-center gap-xs tabular-nums cursor-pointer">
+            <span class="w-2 h-2 rounded-full bg-offline"></span>آفلاین: ۱۴
+          </button>
+          <button type="button" data-status-filter="unknown" class="status-filter-btn h-[26px] px-sm rounded-sm bg-surface-secondary text-text-secondary border border-border-standard font-label text-label-sm flex items-center gap-xs tabular-nums cursor-pointer">
+            <span class="w-2 h-2 rounded-full bg-unknown"></span>بدون اطلاعات: ۸
+          </button>
+          <button type="button" data-status-filter="critical" class="status-filter-btn h-[26px] px-sm rounded-sm bg-critical-container text-on-critical-container border border-critical/40 font-label text-label-sm flex items-center gap-xs tabular-nums cursor-pointer">
+            <span class="material-symbols-outlined text-[14px] text-critical" aria-hidden="true">error</span>هشدار بحرانی: ۸
+          </button>
+        </div>
+
+        <!-- Map & Workspace Controls -->
+        <div class="flex flex-wrap items-center gap-xs">
+          <input type="search" placeholder="جست‌وجوی کشنده..." class="w-[130px] h-[26px] px-sm rounded-sm border border-border-input bg-surface font-body text-body-md focus:border-border-focus focus:ring-0">
+          <select aria-label="انتخاب پیمانکار" class="h-[26px] px-sm py-0 rounded-sm border border-border-input bg-surface font-body text-body-md focus:border-border-focus focus:ring-0">
+            <option>همه پیمانکاران</option>
+            <option>افق چکاد (۸۰)</option>
+            <option>پیوند نیرو (۹۰)</option>
+            <option>سینا (۶۰)</option>
+          </select>
+          <button type="button" class="h-[26px] px-sm rounded-sm bg-primary-light text-primary border border-primary-action/40 font-label text-label-sm cursor-pointer">نمایش مناطق</button>
+          <button type="button" class="h-[26px] px-sm rounded-sm bg-surface text-text-secondary border border-border-input hover:bg-surface-hover font-label text-label-sm cursor-pointer">نمایش ترافیک</button>
+          <button type="button" class="h-[26px] px-sm rounded-sm bg-surface text-text-secondary border border-border-input hover:bg-surface-hover font-label text-label-sm cursor-pointer">نمایش مسیر</button>
+          <button type="button" class="h-[26px] px-sm rounded-sm bg-surface text-text-secondary border border-border-input hover:bg-surface-hover font-label text-label-sm cursor-pointer">دنبال‌کردن خودرو</button>
+          <button type="button" aria-label="تازه‌سازی" class="inline-flex items-center justify-center w-[26px] h-[26px] rounded-sm bg-surface text-text-primary border border-border-input hover:bg-surface-hover cursor-pointer">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 12.02 MAIN WORKSPACE: RIGHT FLEET PANEL (320px) + MAP + BOTTOM TELEMETRY PANEL -->
+      <div class="flex-1 flex min-h-0">
+
+        <!-- RIGHT PANEL (320px) -->
+        <section aria-label="پنل ناوگان و رویدادها" class="w-[320px] bg-surface border-l border-border-standard flex flex-col shrink-0">
+          <!-- Panel Tabs -->
+          <div role="tablist" class="grid grid-cols-4 bg-surface-secondary border-b border-border-standard text-center">
+            <button role="tab" aria-selected="true" data-panel-tab="vehicles" class="panel-tab-btn py-sm border-b-2 border-primary-action text-primary font-label text-label-sm cursor-pointer">کشنده‌ها</button>
+            <button role="tab" aria-selected="false" data-panel-tab="events" class="panel-tab-btn py-sm border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-sm cursor-pointer">رویدادها (۸)</button>
+            <button role="tab" aria-selected="false" data-panel-tab="zones" class="panel-tab-btn py-sm border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-sm cursor-pointer">مناطق</button>
+            <button role="tab" aria-selected="false" data-panel-tab="history" class="panel-tab-btn py-sm border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-sm cursor-pointer">تاریخچه</button>
+          </div>
+
+          <!-- Tab 1: Vehicles List -->
+          <div id="panel-content-vehicles" class="flex-1 flex flex-col min-h-0">
+            <div class="p-xs border-b border-border-divider space-y-xs bg-surface-secondary">
+              <div class="flex items-center gap-xs">
+                <input type="search" placeholder="فیلتر شناسه یا راننده..." class="flex-1 h-[26px] px-sm rounded-sm border border-border-input bg-surface font-body text-body-md focus:border-border-focus focus:ring-0">
+                <button type="button" aria-label="مرتب‌سازی" class="w-[26px] h-[26px] rounded-sm border border-border-input bg-surface flex items-center justify-center text-text-secondary"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">sort</span></button>
+              </div>
+              <div class="flex items-center justify-between font-label text-label-sm text-text-secondary">
+                <label class="flex items-center gap-xs cursor-pointer"><input type="checkbox" checked class="rounded-sm border-border-input text-primary-action">انتخاب همه</label>
+                <label class="flex items-center gap-xs cursor-pointer"><input type="checkbox" class="rounded-sm border-border-input text-primary-action">فقط آنلاین</label>
+                <label class="flex items-center gap-xs cursor-pointer text-critical"><input type="checkbox" class="rounded-sm border-border-input text-critical">بحرانی (۸)</label>
+              </div>
+            </div>
+
+            <!-- Hierarchical Contractor Fleet Tree -->
+            <div class="flex-1 overflow-y-auto divide-y divide-border-divider">
+              <!-- Group 1: افق چکاد (80) -->
+              <div>
+                <div class="px-sm py-xs bg-surface-table-header flex items-center justify-between font-label text-label-md text-text-primary">
+                  <div class="flex items-center gap-xs">
+                    <input type="checkbox" checked class="rounded-sm border-border-input text-primary-action">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">expand_more</span>
+                    <span>افق چکاد (۸۰)</span>
+                  </div>
+                  <span class="font-label text-label-sm text-text-secondary">۵۱ حرکت</span>
+                </div>
+                <div class="divide-y divide-border-divider">
+                  <!-- Selected Vehicle: HOVA 5841 -->
+                  <div class="px-sm py-xs bg-surface-selected flex items-center justify-between cursor-pointer border-r-2 border-primary-action">
+                    <div class="flex items-center gap-xs">
+                      <input type="checkbox" checked class="rounded-sm border-border-input text-primary-action">
+                      <span class="w-2 h-2 rounded-full bg-idling" title="کارکرد درجا"></span>
+                      <span class="material-symbols-outlined text-[14px] text-primary" aria-hidden="true">local_shipping</span>
+                      <div>
+                        <div class="flex items-center gap-xs">
+                          <span dir="ltr" class="font-code text-code-sm text-primary font-semibold">HOVA 5841</span>
+                          <span class="px-1 rounded-sm bg-critical text-on-critical font-label text-[10px]">۱</span>
+                        </div>
+                        <div class="font-label text-label-sm text-text-secondary">محوطه بارگیری B • علیرضا محمدی</div>
+                      </div>
+                    </div>
+                    <div class="text-left tabular-nums">
+                      <div dir="ltr" class="font-code text-code-xs text-text-primary">0 km/h</div>
+                      <div dir="ltr" class="font-code text-[10px] text-text-secondary">14:30</div>
+                    </div>
+                  </div>
+
+                  <!-- HOVA 7529 -->
+                  <div class="px-sm py-xs hover:bg-surface-hover flex items-center justify-between cursor-pointer">
+                    <div class="flex items-center gap-xs">
+                      <input type="checkbox" checked class="rounded-sm border-border-input text-primary-action">
+                      <span class="w-2 h-2 rounded-full bg-success" title="در حال حرکت"></span>
+                      <span class="material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">local_shipping</span>
+                      <div>
+                        <div dir="ltr" class="font-code text-code-sm text-text-primary">HOVA 7529</div>
+                        <div class="font-label text-label-sm text-text-secondary">مسیر تردد اصلی</div>
+                      </div>
+                    </div>
+                    <div class="text-left tabular-nums">
+                      <div dir="ltr" class="font-code text-code-xs text-success">24 km/h</div>
+                      <div dir="ltr" class="font-code text-[10px] text-text-secondary">14:30</div>
+                    </div>
+                  </div>
+
+                  <!-- HOVA 7963 -->
+                  <div class="px-sm py-xs hover:bg-surface-hover flex items-center justify-between cursor-pointer">
+                    <div class="flex items-center gap-xs">
+                      <input type="checkbox" checked class="rounded-sm border-border-input text-primary-action">
+                      <span class="w-2 h-2 rounded-full bg-success" title="در حال حرکت"></span>
+                      <span class="material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">local_shipping</span>
+                      <div>
+                        <div dir="ltr" class="font-code text-code-sm text-text-primary">HOVA 7963</div>
+                        <div class="font-label text-label-sm text-text-secondary">محوطه تخلیه C</div>
+                      </div>
+                    </div>
+                    <div class="text-left tabular-nums">
+                      <div dir="ltr" class="font-code text-code-xs text-success">18 km/h</div>
+                      <div dir="ltr" class="font-code text-[10px] text-text-secondary">14:29</div>
+                    </div>
+                  </div>
+
+                  <!-- HOVA 7532 -->
+                  <div class="px-sm py-xs hover:bg-surface-hover flex items-center justify-between cursor-pointer">
+                    <div class="flex items-center gap-xs">
+                      <input type="checkbox" checked class="rounded-sm border-border-input text-primary-action">
+                      <span class="w-2 h-2 rounded-full bg-warning" title="متوقف"></span>
+                      <span class="material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">local_shipping</span>
+                      <div>
+                        <div dir="ltr" class="font-code text-code-sm text-text-primary">HOVA 7532</div>
+                        <div class="font-label text-label-sm text-text-secondary">پارکینگ کشنده‌ها</div>
+                      </div>
+                    </div>
+                    <div class="text-left tabular-nums">
+                      <div dir="ltr" class="font-code text-code-xs text-text-secondary">0 km/h</div>
+                      <div dir="ltr" class="font-code text-[10px] text-text-secondary">14:25</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Group 2: پیوند نیرو (90) -->
+              <div>
+                <div class="px-sm py-xs bg-surface-table-header flex items-center justify-between font-label text-label-md text-text-primary">
+                  <div class="flex items-center gap-xs">
+                    <input type="checkbox" checked class="rounded-sm border-border-input text-primary-action">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">expand_more</span>
+                    <span>پیوند نیرو (۹۰)</span>
+                  </div>
+                  <span class="font-label text-label-sm text-text-secondary">۶۲ حرکت</span>
+                </div>
+                <div class="divide-y divide-border-divider">
+                  <div class="px-sm py-xs hover:bg-surface-hover flex items-center justify-between cursor-pointer">
+                    <div class="flex items-center gap-xs">
+                      <input type="checkbox" checked class="rounded-sm border-border-input text-primary-action">
+                      <span class="w-2 h-2 rounded-full bg-success"></span>
+                      <span class="material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">local_shipping</span>
+                      <div>
+                        <div dir="ltr" class="font-code text-code-sm text-text-primary">SHACMAN 203</div>
+                        <div class="font-label text-label-sm text-text-secondary">دپوی کانتینر</div>
+                      </div>
+                    </div>
+                    <div class="text-left tabular-nums">
+                      <div dir="ltr" class="font-code text-code-xs text-success">21 km/h</div>
+                      <div dir="ltr" class="font-code text-[10px] text-text-secondary">14:30</div>
+                    </div>
+                  </div>
+                  <div class="px-sm py-xs hover:bg-surface-hover flex items-center justify-between cursor-pointer">
+                    <div class="flex items-center gap-xs">
+                      <input type="checkbox" checked class="rounded-sm border-border-input text-primary-action">
+                      <span class="w-2 h-2 rounded-full bg-offline"></span>
+                      <span class="material-symbols-outlined text-[14px] text-text-secondary" aria-hidden="true">local_shipping</span>
+                      <div>
+                        <div dir="ltr" class="font-code text-code-sm text-text-primary">TRUCK 5994</div>
+                        <div class="font-label text-label-sm text-text-secondary">تعمیرگاه مرکزی</div>
+                      </div>
+                    </div>
+                    <div class="text-left tabular-nums">
+                      <div dir="ltr" class="font-code text-code-xs text-text-secondary">آفلاین</div>
+                      <div dir="ltr" class="font-code text-[10px] text-text-secondary">11:12</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Collapsed Groups -->
+              <div class="px-sm py-xs bg-surface-table-header flex items-center justify-between font-label text-label-md text-text-primary cursor-pointer">
+                <div class="flex items-center gap-xs"><input type="checkbox" checked class="rounded-sm border-border-input"><span class="material-symbols-outlined text-[14px]">chevron_left</span><span>سینا (۶۰)</span></div>
+                <span class="font-label text-label-sm text-text-secondary">۴۱ حرکت</span>
+              </div>
+              <div class="px-sm py-xs bg-surface-table-header flex items-center justify-between font-label text-label-md text-text-primary cursor-pointer">
+                <div class="flex items-center gap-xs"><input type="checkbox" checked class="rounded-sm border-border-input"><span class="material-symbols-outlined text-[14px]">chevron_left</span><span>پیمانکار نمونه (۴۰)</span></div>
+                <span class="font-label text-label-sm text-text-secondary">۱۸ حرکت</span>
+              </div>
+              <div class="px-sm py-xs bg-surface-table-header flex items-center justify-between font-label text-label-md text-text-primary cursor-pointer">
+                <div class="flex items-center gap-xs"><input type="checkbox" checked class="rounded-sm border-border-input"><span class="material-symbols-outlined text-[14px]">chevron_left</span><span>ناوگان ملکی (۳۰)</span></div>
+                <span class="font-label text-label-sm text-text-secondary">۱۴ حرکت</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Events List (Hidden by default) -->
+          <div id="panel-content-events" class="hidden flex-1 overflow-y-auto divide-y divide-border-divider">
+            <div class="p-sm bg-critical-container/40 hover:bg-surface-hover cursor-pointer">
+              <div class="flex items-center justify-between mb-xs">
+                <span dir="ltr" class="font-code text-code-sm text-primary-action font-semibold">HOVA 5841</span>
+                <span dir="ltr" class="font-code text-code-xs text-text-secondary">14:18</span>
+              </div>
+              <div class="font-label text-label-md text-on-critical-container">افت فشار روغن موتور (0.8 bar)</div>
+              <div class="flex items-center justify-between mt-xs font-label text-label-sm text-text-secondary">
+                <span>شدت: بحرانی</span>
+                <span>وضعیت: جدید</span>
+              </div>
+            </div>
+            <div class="p-sm hover:bg-surface-hover cursor-pointer">
+              <div class="flex items-center justify-between mb-xs">
+                <span dir="ltr" class="font-code text-code-sm text-primary-action font-semibold">SHACMAN 5393</span>
+                <span dir="ltr" class="font-code text-code-xs text-text-secondary">14:04</span>
+              </div>
+              <div class="font-label text-label-md text-text-primary">سرعت غیرمجاز در محوطه بارگیری A (31 km/h)</div>
+              <div class="flex items-center justify-between mt-xs font-label text-label-sm text-text-secondary">
+                <span>شدت: بالا</span>
+                <span>وضعیت: مشاهده‌شده</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CENTER/LEFT: DOMINANT LIVE MAP + BOTTOM TELEMETRY PANEL -->
+        <div class="flex-1 flex flex-col min-w-0">
+
+          <!-- 12.04 OPENLAYERS-COMPATIBLE INDUSTRIAL MAP -->
+          <div class="relative flex-1 bg-surface-app overflow-hidden min-h-[380px]">
+            <!-- Industrial Port Map SVG -->
+            <svg viewBox="0 0 900 460" preserveAspectRatio="xMidYMid slice" class="absolute inset-0 w-full h-full bg-surface-app" role="img" aria-label="نقشه زنده ناوگان ترمینال کانتینری">
+              <!-- Water / Berth -->
+              <rect x="0" y="0" width="900" height="58" fill="#D9E8F5"></rect>
+              <line x1="0" y1="58" x2="900" y2="58" stroke="#7297B4" stroke-width="2"></line>
+              <text x="450" y="34" text-anchor="middle" fill="#24384B" font-family="Vazirmatn" font-size="12" font-weight="600">حوضچه و اسکله تخلیه و بارگیری کانتینر</text>
+
+              <!-- Yard Apron & Road Network -->
+              <rect x="0" y="58" width="900" height="402" fill="#F2F4F7"></rect>
+              <!-- Main Roads -->
+              <path d="M 0 185 H 900 M 0 325 H 900 M 280 58 V 460 M 610 58 V 460" stroke="#DCE1E6" stroke-width="16" fill="none"></path>
+              <path d="M 0 185 H 900 M 0 325 H 900 M 280 58 V 460 M 610 58 V 460" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="8 6" fill="none"></path>
+
+              <!-- Zone Polygons -->
+              <!-- Loading A -->
+              <rect x="35" y="78" width="220" height="85" rx="4" fill="#EAF2F7" fill-opacity="0.7" stroke="#326A8C" stroke-width="1.5"></rect>
+              <text x="145" y="96" text-anchor="middle" fill="#192B3A" font-family="Vazirmatn" font-size="11" font-weight="600">محوطه بارگیری A</text>
+
+              <!-- Loading B (Congested) -->
+              <rect x="305" y="78" width="280" height="85" rx="4" fill="#FDECEC" fill-opacity="0.65" stroke="#C62828" stroke-width="1.5"></rect>
+              <text x="445" y="96" text-anchor="middle" fill="#8E1B1B" font-family="Vazirmatn" font-size="11" font-weight="600">محوطه بارگیری B (تراکم بالا)</text>
+
+              <!-- Unloading C -->
+              <rect x="635" y="78" width="235" height="85" rx="4" fill="#E8F5E9" fill-opacity="0.7" stroke="#2E7D32" stroke-width="1.5"></rect>
+              <text x="752" y="96" text-anchor="middle" fill="#1B5E20" font-family="Vazirmatn" font-size="11" font-weight="600">محوطه تخلیه C</text>
+
+              <!-- Container Depot Blocks -->
+              <rect x="35" y="210" width="220" height="95" rx="3" fill="#E8EBEF" stroke="#AEB7C2"></rect>
+              <g fill="#D8DDE3" stroke="#C0C7D0">
+                <rect x="50" y="232" width="42" height="16"></rect><rect x="100" y="232" width="42" height="16"></rect><rect x="150" y="232" width="42" height="16"></rect>
+                <rect x="50" y="256" width="42" height="16"></rect><rect x="100" y="256" width="42" height="16"></rect><rect x="150" y="256" width="42" height="16"></rect>
+              </g>
+              <text x="145" y="224" text-anchor="middle" fill="#263442" font-family="Vazirmatn" font-size="11" font-weight="600">دپوی کانتینر</text>
+
+              <!-- Parking & Workshop -->
+              <rect x="305" y="210" width="135" height="95" rx="3" fill="#FFFFFF" stroke="#DCE1E6"></rect>
+              <text x="372" y="228" text-anchor="middle" fill="#556270" font-family="Vazirmatn" font-size="10">پارکینگ کشنده‌ها</text>
+              <rect x="455" y="210" width="130" height="95" rx="3" fill="#FFFFFF" stroke="#DCE1E6"></rect>
+              <text x="520" y="228" text-anchor="middle" fill="#556270" font-family="Vazirmatn" font-size="10">تعمیرگاه مرکزی</text>
+
+              <!-- Fuel & Restricted -->
+              <rect x="635" y="210" width="110" height="95" rx="3" fill="#FFFFFF" stroke="#DCE1E6"></rect>
+              <text x="690" y="228" text-anchor="middle" fill="#556270" font-family="Vazirmatn" font-size="10">جایگاه سوخت</text>
+              <rect x="760" y="210" width="110" height="95" rx="3" fill="#FDECEC" stroke="#C62828" stroke-dasharray="4 2"></rect>
+              <text x="815" y="228" text-anchor="middle" fill="#8E1B1B" font-family="Vazirmatn" font-size="10">محدوده ممنوعه</text>
+
+              <!-- Cluster Markers -->
+              <g transform="translate(120,128)">
+                <circle r="15" fill="#24384B" stroke="#FFFFFF" stroke-width="2"></circle>
+                <text y="4" text-anchor="middle" fill="#FFFFFF" font-family="Fira Sans" font-size="11" font-weight="600">42</text>
+              </g>
+              <g transform="translate(740,128)">
+                <circle r="15" fill="#24384B" stroke="#FFFFFF" stroke-width="2"></circle>
+                <text y="4" text-anchor="middle" fill="#FFFFFF" font-family="Fira Sans" font-size="11" font-weight="600">38</text>
+              </g>
+              <g transform="translate(160,280)">
+                <circle r="14" fill="#326A8C" stroke="#FFFFFF" stroke-width="2"></circle>
+                <text y="4" text-anchor="middle" fill="#FFFFFF" font-family="Fira Sans" font-size="11" font-weight="600">29</text>
+              </g>
+
+              <!-- Moving Tractor Icons (Top-view directional symbols) -->
+              <g transform="translate(220,185) rotate(0)">
+                <rect x="-10" y="-5" width="20" height="10" rx="2" fill="#2E7D32" stroke="#FFFFFF" stroke-width="1.2"></rect>
+                <polygon points="10,-4 15,0 10,4" fill="#2E7D32"></polygon>
+              </g>
+              <g transform="translate(540,185) rotate(180)">
+                <rect x="-10" y="-5" width="20" height="10" rx="2" fill="#2E7D32" stroke="#FFFFFF" stroke-width="1.2"></rect>
+                <polygon points="10,-4 15,0 10,4" fill="#2E7D32"></polygon>
+              </g>
+              <g transform="translate(610,270) rotate(90)">
+                <rect x="-10" y="-5" width="20" height="10" rx="2" fill="#2E7D32" stroke="#FFFFFF" stroke-width="1.2"></rect>
+                <polygon points="10,-4 15,0 10,4" fill="#2E7D32"></polygon>
+              </g>
+              <!-- Stopped Tractor -->
+              <g transform="translate(360,265)">
+                <rect x="-9" y="-5" width="18" height="10" rx="2" fill="#B7791F" stroke="#FFFFFF" stroke-width="1.2"></rect>
+              </g>
+              <!-- Offline Tractor -->
+              <g transform="translate(510,265)">
+                <rect x="-9" y="-5" width="18" height="10" rx="2" fill="#7D8791" stroke="#FFFFFF" stroke-width="1.2"></rect>
+              </g>
+
+              <!-- SELECTED CRITICAL VEHICLE: HOVA 5841 (Idling + Critical Alert Ring) -->
+              <g transform="translate(425,132)">
+                <circle r="18" fill="#C62828" fill-opacity="0.18" stroke="#C62828" stroke-width="1.8"></circle>
+                <rect x="-11" y="-6" width="22" height="12" rx="2" fill="#7955A8" stroke="#FFFFFF" stroke-width="1.5"></rect>
+                <rect x="-52" y="16" width="104" height="18" rx="3" fill="#192B3A"></rect>
+                <text x="0" y="28" text-anchor="middle" fill="#FFFFFF" font-family="Fira Sans" font-size="10" font-weight="500">HOVA 5841 | 0 km/h</text>
+              </g>
+            </svg>
+
+            <!-- Map Floating Controls (Top Left in RTL) -->
+            <div class="absolute top-sm left-sm flex flex-col gap-xs z-10">
+              <div class="bg-surface border border-border-standard rounded-sm flex flex-col divide-y divide-border-divider shadow-sm">
+                <button type="button" aria-label="بزرگ‌نمایی" class="w-[28px] h-[28px] flex items-center justify-center hover:bg-surface-hover text-text-primary cursor-pointer"><span class="material-symbols-outlined text-[16px]">add</span></button>
+                <button type="button" aria-label="کوچک‌نمایی" class="w-[28px] h-[28px] flex items-center justify-center hover:bg-surface-hover text-text-primary cursor-pointer"><span class="material-symbols-outlined text-[16px]">remove</span></button>
+                <button type="button" aria-label="نمایش همه خودروها" class="w-[28px] h-[28px] flex items-center justify-center hover:bg-surface-hover text-text-primary cursor-pointer"><span class="material-symbols-outlined text-[16px]">fit_screen</span></button>
+                <button type="button" aria-label="لایه‌های نقشه" class="w-[28px] h-[28px] flex items-center justify-center hover:bg-surface-hover text-text-primary cursor-pointer"><span class="material-symbols-outlined text-[16px]">layers</span></button>
+                <button type="button" aria-label="اندازه‌گیری فاصله" class="w-[28px] h-[28px] flex items-center justify-center hover:bg-surface-hover text-text-primary cursor-pointer"><span class="material-symbols-outlined text-[16px]">straighten</span></button>
+              </div>
+            </div>
+
+            <!-- 12.05 COMPACT ANCHORED VEHICLE POPUP (HOVA 5841) -->
+            <div class="absolute top-[52px] right-[24px] w-[300px] bg-surface border border-border-standard rounded-sm shadow-md z-20">
+              <div class="px-sm py-xs bg-primary text-on-primary flex items-center justify-between rounded-t-sm">
+                <div class="flex items-center gap-xs">
+                  <span dir="ltr" class="font-code text-code-sm font-semibold">HOVA 5841</span>
+                  <span class="px-1 py-[1px] rounded-sm bg-critical text-on-critical font-label text-[10px]">هشدار بحرانی</span>
+                </div>
+                <button type="button" aria-label="بستن پنجره" class="text-primary-light hover:text-on-primary cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">close</span>
+                </button>
+              </div>
+              <div class="p-sm grid grid-cols-2 gap-x-sm gap-y-[4px] font-body text-label-sm">
+                <div><span class="text-text-secondary">پیمانکار:</span> افق چکاد</div>
+                <div><span class="text-text-secondary">راننده:</span> علیرضا محمدی</div>
+                <div><span class="text-text-secondary">حرکت:</span> <span class="text-on-idling-container font-label">کارکرد درجا</span></div>
+                <div><span class="text-text-secondary">سرعت:</span> <span dir="ltr" class="font-code">0 km/h</span></div>
+                <div><span class="text-text-secondary">موتور:</span> <span class="text-success font-label">روشن</span></div>
+                <div><span class="text-text-secondary">منطقه:</span> محوطه بارگیری B</div>
+                <div><span class="text-text-secondary">موقعیت:</span> <span dir="ltr" class="font-code text-[10px]">27.1452, 56.0718</span></div>
+                <div><span class="text-text-secondary">دریافت:</span> <span dir="ltr" class="font-code">14:30:12</span></div>
+              </div>
+              <div class="px-sm py-xs bg-critical-container text-on-critical-container font-label text-label-sm border-y border-critical/20">
+                هشدار باز: افت فشار روغن موتور (0.8 bar) — نیازمند بررسی فنی
+              </div>
+              <div class="p-xs bg-surface-secondary flex flex-wrap gap-1">
+                <a href="../vehicle-360-profile/Vehicle360Profile.html" class="px-sm py-[3px] rounded-sm bg-primary-action text-on-primary-action font-label text-label-sm hover:bg-primary-hover">مشاهده پرونده خودرو</a>
+                <button type="button" class="px-sm py-[3px] rounded-sm bg-surface border border-border-input font-label text-label-sm hover:bg-surface-hover cursor-pointer">مسیر امروز</button>
+                <button type="button" class="px-sm py-[3px] rounded-sm bg-surface border border-border-input font-label text-label-sm hover:bg-surface-hover cursor-pointer">ثبت بررسی فنی</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 12.06 BOTTOM COLLAPSIBLE VEHICLE TELEMETRY PANEL (190px) -->
+          <section aria-label="پنل تله‌متری خودرو" class="h-[190px] bg-surface border-t border-border-standard flex flex-col shrink-0">
+            <div class="flex items-center justify-between px-sm bg-surface-secondary border-b border-border-standard">
+              <div role="tablist" class="flex items-center gap-xs">
+                <button role="tab" aria-selected="true" class="px-sm py-[6px] border-b-2 border-primary-action text-primary font-label text-label-sm cursor-pointer">اطلاعات عمومی و موتور</button>
+                <button role="tab" aria-selected="false" class="px-sm py-[6px] border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-sm cursor-pointer">سوخت</button>
+                <button role="tab" aria-selected="false" class="px-sm py-[6px] border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-sm cursor-pointer">GPS و ارتباطات</button>
+                <button role="tab" aria-selected="false" class="px-sm py-[6px] border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-sm cursor-pointer">هشدارها (۱)</button>
+                <button role="tab" aria-selected="false" class="px-sm py-[6px] border-b-2 border-transparent text-text-secondary hover:text-text-primary font-label text-label-sm cursor-pointer">تاریخچه کوتاه</button>
+              </div>
+              <div class="flex items-center gap-sm font-label text-label-sm text-text-secondary">
+                <span>خودرو انتخابی: <strong dir="ltr" class="font-code text-primary">HOVA 5841</strong></span>
+                <button type="button" aria-label="تغییر اندازه پنل" class="text-text-secondary hover:text-text-primary cursor-pointer"><span class="material-symbols-outlined text-[16px]">expand_less</span></button>
+              </div>
+            </div>
+
+            <!-- Dense Key-Value Telemetry Grid -->
+            <div class="flex-1 overflow-y-auto p-sm grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-sm">
+              <div class="p-xs border border-border-divider rounded-sm bg-surface-secondary">
+                <div class="font-label text-label-sm text-text-secondary">فشار روغن موتور</div>
+                <div class="flex items-center justify-between mt-[2px]">
+                  <span dir="ltr" class="font-code text-headline-sm text-critical font-semibold">0.8 bar</span>
+                  <span class="px-1 rounded-sm bg-critical-container text-on-critical-container font-label text-[10px]">بحرانی</span>
+                </div>
+                <div class="font-label text-[10px] text-text-secondary mt-[2px]">آستانه: ۱.۵ bar • ۱۴:۳۰</div>
+              </div>
+              <div class="p-xs border border-border-divider rounded-sm bg-surface-secondary">
+                <div class="font-label text-label-sm text-text-secondary">حرارت آب موتور</div>
+                <div class="flex items-center justify-between mt-[2px]">
+                  <span dir="ltr" class="font-code text-headline-sm text-text-primary font-semibold">95 °C</span>
+                  <span class="px-1 rounded-sm bg-warning-container text-on-warning-container font-label text-[10px]">هشدار</span>
+                </div>
+                <div class="font-label text-[10px] text-text-secondary mt-[2px]">طبیعی: ۸۰-۹۲ • ۱۴:۳۰</div>
+              </div>
+              <div class="p-xs border border-border-divider rounded-sm bg-surface-secondary">
+                <div class="font-label text-label-sm text-text-secondary">دمای روغن گیربکس</div>
+                <div class="flex items-center justify-between mt-[2px]">
+                  <span dir="ltr" class="font-code text-headline-sm text-text-primary font-semibold">88 °C</span>
+                  <span class="px-1 rounded-sm bg-success-container text-on-success-container font-label text-[10px]">عادی</span>
+                </div>
+                <div class="font-label text-[10px] text-text-secondary mt-[2px]">۱۴:۳۰:۱۲</div>
+              </div>
+              <div class="p-xs border border-border-divider rounded-sm bg-surface-secondary">
+                <div class="font-label text-label-sm text-text-secondary">ولتاژ دینام</div>
+                <div class="flex items-center justify-between mt-[2px]">
+                  <span dir="ltr" class="font-code text-headline-sm text-text-primary font-semibold">27.5 V</span>
+                  <span class="px-1 rounded-sm bg-success-container text-on-success-container font-label text-[10px]">عادی</span>
+                </div>
+                <div class="font-label text-[10px] text-text-secondary mt-[2px]">۱۴:۳۰:۱۲</div>
+              </div>
+              <div class="p-xs border border-border-divider rounded-sm bg-surface-secondary">
+                <div class="font-label text-label-sm text-text-secondary">میزان سوخت مخزن</div>
+                <div class="flex items-center justify-between mt-[2px]">
+                  <span dir="ltr" class="font-code text-headline-sm text-text-primary font-semibold">245 L (61%)</span>
+                  <span class="px-1 rounded-sm bg-info-container text-on-info-container font-label text-[10px]">پایدار</span>
+                </div>
+                <div class="font-label text-[10px] text-text-secondary mt-[2px]">آخرین سوخت‌گیری: دیروز</div>
+              </div>
+              <div class="p-xs border border-border-divider rounded-sm bg-surface-secondary">
+                <div class="font-label text-label-sm text-text-secondary">ساعت کارکرد و کیلومتر</div>
+                <div class="flex items-center justify-between mt-[2px]">
+                  <span dir="ltr" class="font-code text-code-sm text-text-primary font-semibold">14,820 h</span>
+                  <span dir="ltr" class="font-code text-code-xs text-text-secondary">284,510 km</span>
+                </div>
+                <div class="font-label text-[10px] text-text-secondary mt-[2px]">ماهواره‌ها: ۱۱ • سیگنال: ۸۸٪</div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 07.05 COMPACT SYSTEM STATUS FOOTER (Live Monitoring Pages Only) -->
+  <footer class="h-[26px] bg-primary-dark text-primary-light px-md flex items-center justify-between font-label text-label-sm shrink-0">
+    <div class="flex items-center gap-md">
+      <span class="flex items-center gap-xs"><span class="w-1.5 h-1.5 rounded-full bg-success"></span>وضعیت ارتباط: متصل (SignalR)</span>
+      <span>زمان آخرین دریافت اطلاعات: <span dir="ltr" class="font-code">14:30:12</span></span>
+      <span class="tabular-nums">خودروهای آنلاین: ۲۷۸ از ۳۰۰</span>
+      <span class="tabular-nums">رویدادهای جدید: ۸</span>
+    </div>
+    <div>وضعیت سرویس دریافت داده: پایدار (۹۹.۸٪)</div>
+  </footer>
+
+  <script>
+    (function () {
+      const toggleBtn = document.getElementById('sidebar-toggle');
+      const sidebar = document.getElementById('app-sidebar');
+      const labels = document.querySelectorAll('.sidebar-label');
+      if (toggleBtn && sidebar) {
+        toggleBtn.addEventListener('click', () => {
+          const isCollapsed = sidebar.classList.contains('w-[48px]');
+          sidebar.classList.toggle('w-[48px]', !isCollapsed);
+          sidebar.classList.toggle('w-[224px]', isCollapsed);
+          labels.forEach(el => el.classList.toggle('hidden', !isCollapsed));
+        });
+      }
+      const tabBtns = document.querySelectorAll('.panel-tab-btn');
+      const vContent = document.getElementById('panel-content-vehicles');
+      const eContent = document.getElementById('panel-content-events');
+      tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabBtns.forEach(b => {
+            b.classList.remove('border-primary-action', 'text-primary');
+            b.classList.add('border-transparent', 'text-text-secondary');
+          });
+          btn.classList.add('border-primary-action', 'text-primary');
+          btn.classList.remove('border-transparent', 'text-text-secondary');
+          if (btn.dataset.panelTab === 'events') {
+            vContent.classList.add('hidden');
+            eContent.classList.remove('hidden');
+          } else {
+            eContent.classList.add('hidden');
+            vContent.classList.remove('hidden');
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
