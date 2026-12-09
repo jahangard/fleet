@@ -20,3 +20,9 @@ SQL optional: create/select a separate development database, review and run Scri
 
 ## Remaining
 Contract parity with current React, old ID mapping, provider history fetch, full sensor dictionary, diagnostics trace UI, alerts, maintenance and configuration, production auth/RBAC, persistence restore, real SQL/HTTP verification and migration cutover. No production deployment. Current stable public identifiers in v2 differ from Node IDs; do not mix them. SQL schema is a foundation, not final tenancy design.
+
+## Checkpoint 2
+- On startup, configured SQL restores inventory and latest saved telemetry as `restored_cache`, never as live data. No upstream call during restore. SQL errors leave empty state and are logged by type only.
+- POST `/api/v2/history/import` accepts `{vehicleId,start,end}` (ISO 8601 timestamps with offsets), requires configured SQL and current provider inventory authorization, imports a maximum 3-hour window and 5000 distinct messages. Shares the sync gate and cooldown. End is exclusive. History message validity missing from source remains unknown; no inferred GPS validity. Historical import does not publish or modify live state. The actual provider time-zone interpretation and history response shape still require field verification.
+- Provider response reads are bounded by 20 seconds including body. Failed location batches preserve earlier successful batches, report partial status, and stop the cycle. Notification errors do not undo committed SQL data.
+- No database migrations are auto-applied. No live provider requests or real SQL verification in CI.

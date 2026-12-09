@@ -4,6 +4,8 @@ public sealed class RadpooClient(HttpClient http,IConfiguration configuration)
 {
     private async Task<JsonDocument> Read(string command,CancellationToken ct)
     {
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));ct=timeout.Token;
         var key=configuration["RADPOO_API_KEY"]?.Trim();
         if(string.IsNullOrEmpty(key))throw new InvalidOperationException("Provider credential not configured.");
         using var req=new HttpRequestMessage(HttpMethod.Get,ProviderProtocol.Url(command));
@@ -24,6 +26,8 @@ public sealed class RadpooClient(HttpClient http,IConfiguration configuration)
     }
     public async Task<IReadOnlyList<Tracker>> GetInventory(CancellationToken ct)
     {using var json=await Read("USER_GET_OBJECTS",ct);return ProviderProtocol.Inventory(json.RootElement);}
+    public async Task<IReadOnlyList<Telemetry>> GetHistory(string imei,DateTimeOffset start,DateTimeOffset end,CancellationToken ct)
+    {using var json=await Read(ProviderProtocol.History(imei,start,end),ct);return ProviderProtocol.ParseHistory(json.RootElement,imei,start,end);}
     public async Task<IReadOnlyList<Telemetry>> GetLocations(string[] ids,CancellationToken ct)
     {using var json=await Read(ProviderProtocol.Locations(ids),ct);return ProviderProtocol.ParseLocations(json.RootElement,ids.ToHashSet(StringComparer.Ordinal));}
 }

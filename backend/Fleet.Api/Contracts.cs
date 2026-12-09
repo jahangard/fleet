@@ -9,6 +9,8 @@ public sealed record Telemetry(string Imei,DateTimeOffset? TrackerTime,DateTimeO
 public sealed record VehicleView(Guid Id,string Name,string? Model,string? Device,bool? SubscriptionActive,DateTimeOffset? TrackerTime,double? Latitude,double? Longitude,double? SpeedKph,bool? LocationValid);
 public sealed record FleetSnapshot(DateTimeOffset? RetrievedAt,int InventoryCount,IReadOnlyList<VehicleView> Vehicles,string Status);
 public sealed record SyncResult(bool Ok,string Outcome,int InventoryCount,int RequestedCount,int ReceivedCount,bool Persisted);
+public sealed record HistoryImportResult(bool Ok,string Outcome,int RecordCount,int PersistedCount,bool Truncated);
+public sealed record HistoryImportRequest(Guid VehicleId,DateTimeOffset Start,DateTimeOffset End);
 public sealed class FleetState
 {
     private FleetSnapshot _snapshot=new(null,0,Array.Empty<VehicleView>(),"not_synced");
@@ -51,6 +53,25 @@ public static class ProviderProtocol
         if(root.GetArrayLength()>0&&result.Count==0)throw new InvalidDataException("No valid tracker identities in inventory.");
         return result.Values.ToArray();
     }
+    // Historical messages omit IMEI in the documented array. They also may omit loc_valid.
+    // Do not infer GPS validity from coordinates alone.
+    public static IReadOnlyList<Telemetry> ParseHistory(JsonElement root,string imei,DateTimeOffset start,DateTimeOffset end)
+    {
+        if(!ValidImei(imei)||root.ValueKind!=JsonValueKind.Array)throw new InvalidDataException("Unexpected history response.");
+        var result=new SortedDictionary<DateTimeOffset,Telemetry>();
+        foreach(var x in root.EnumerateArray())
+        {
+            if(x.ValueKind!=JsonValueKind.Object)continue;
+            var explicitId=Str(x,"imei");
+            if(explicitId is not null&&explicitId!=imei)continue;
+            var points=ParseLocations(x,new HashSet<string>{imei});
+            foreach(var p in points)
+                if(p.TrackerTime is {} stamp && stamp>=start && stamp<end && !result.ContainsKey(stamp))
+                    result.Add(stamp,p);
+        }
+        if(root.GetArrayLength()>0&&result.Count==0)throw new InvalidDataException("No usable messages in requested history interval.");
+        return result.Values.ToArray();
+    }
     public static IReadOnlyList<Telemetry> ParseLocations(JsonElement root,IReadOnlySet<string> requested)
     {
         var result=new Dictionary<string,Telemetry>(StringComparer.Ordinal);
@@ -72,7 +93,7 @@ public static class ProviderProtocol
         if(root.ValueKind==JsonValueKind.Array)foreach(var row in root.EnumerateArray())Add(row,requested.Count==1?requested.First():null);
         else if(root.ValueKind==JsonValueKind.Object)
         {
-            if(root.TryGetProperty("lat",out _))Add(root,requested.Count==1?requested.First():null);
+            if(root.TryGetProperty("lat",out _)||root.TryGetProperty("dt_tracker",out _))Add(root,requested.Count==1?requested.First():null);
             else foreach(var property in root.EnumerateObject())if(requested.Contains(property.Name))Add(property.Value,property.Name);
         }
         else throw new InvalidDataException("Unexpected location response.");

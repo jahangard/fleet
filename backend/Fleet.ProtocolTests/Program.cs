@@ -13,4 +13,16 @@ Check(points[0].TrackerTime?.Offset==TimeSpan.Zero,"UTC");
 using var bad=JsonDocument.Parse("""{"lat":100,"lng":53,"loc_valid":1}""");
 Check(ProviderProtocol.ParseLocations(bad.RootElement,new HashSet<string>{id})[0].LocationValid==false,"invalid location");
 Check(ProviderProtocol.PublicId(id)==ProviderProtocol.PublicId(id)&&ProviderProtocol.PublicId(id)!=ProviderProtocol.PublicId(other),"stable identity");
+var start=DateTimeOffset.Parse("2025-01-01T12:00:00Z");
+var end=start.AddHours(1);
+using var history=JsonDocument.Parse("""
+[{"lat":35,"lng":53,"dt_tracker":"2025-01-01 12:00:10","speed":0},
+ {"lat":35,"lng":53,"dt_tracker":"2025-01-01 12:00:10"},
+ {"lat":35,"lng":53,"dt_tracker":"2025-01-01 12:00:20","loc_valid":1},
+ {"imei":"222222222222222","lat":35,"lng":53,"dt_tracker":"2025-01-01 12:00:30"},
+ {"lat":35,"lng":53,"dt_tracker":"2025-01-01 13:00:00"}]
+""");
+var messages=ProviderProtocol.ParseHistory(history.RootElement,id,start,end);
+Check(messages.Count==2&&messages[0].LocationValid is null&&messages[1].LocationValid==true,"scoped history, dedupe, unknown validity, half-open interval");
+Check(ProviderProtocol.History(id,start,end)==$"OBJECT_GET_MESSAGES,{id},2025-01-01 12:00:00,2025-01-01 13:00:00;","history command");
 Console.WriteLine("All protocol checks passed.");

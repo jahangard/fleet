@@ -5,7 +5,7 @@ public sealed class SqlTelemetryStore(IConfiguration configuration)
 {
     private string? Connection=>configuration.GetConnectionString("Fleet");
     public bool IsConfigured=>!string.IsNullOrWhiteSpace(Connection);
-    public async Task Save(IReadOnlyList<Tracker> trackers,IReadOnlyList<Telemetry> points,CancellationToken ct)
+    public async Task<int> Save(IReadOnlyList<Tracker> trackers,IReadOnlyList<Telemetry> points,CancellationToken ct)
     {
         await using var db=new SqlConnection(Connection);await db.OpenAsync(ct);
         await using var transaction=(SqlTransaction)await db.BeginTransactionAsync(IsolationLevel.Serializable,ct);
@@ -23,6 +23,7 @@ public sealed class SqlTelemetryStore(IConfiguration configuration)
             cmd.Parameters.Add("@active",SqlDbType.Bit).Value=(object?)t.SubscriptionActive??DBNull.Value;
             await cmd.ExecuteNonQueryAsync(ct);
         }
+        var inserted=0;
         foreach(var p in points.Where(p=>p.TrackerTime.HasValue))
         {
             await using var cmd=new SqlCommand("""
@@ -39,9 +40,38 @@ public sealed class SqlTelemetryStore(IConfiguration configuration)
             cmd.Parameters.Add("@speed",SqlDbType.Float).Value=(object?)p.SpeedKph??DBNull.Value;
             cmd.Parameters.Add("@valid",SqlDbType.Bit).Value=(object?)p.LocationValid??DBNull.Value;
             cmd.Parameters.Add("@params",SqlDbType.NVarChar,-1).Value=p.ParametersJson;
-            await cmd.ExecuteNonQueryAsync(ct);
+            inserted+=Math.Max(0,await cmd.ExecuteNonQueryAsync(ct));
         }
-        await transaction.CommitAsync(ct);
+        await transaction.CommitAsync(ct);return inserted;
+    }
+    public async Task<FleetSnapshot> Restore(CancellationToken ct)
+    {
+        await using var db=new SqlConnection(Connection);await db.OpenAsync(ct);
+        await using var cmd=new SqlCommand("""
+            SELECT t.Guid,t.Name,t.Model,t.Device,t.SubscriptionActive,p.TrackerTimeUtc,p.Latitude,p.Longitude,p.SpeedKph,p.LocationValid,p.RetrievedAtUtc
+            FROM fleet.Trackers t OUTER APPLY(
+              SELECT TOP(1) TrackerTimeUtc,Latitude,Longitude,SpeedKph,LocationValid,RetrievedAtUtc FROM fleet.Telemetry
+              WHERE TrackerID=t.ID ORDER BY TrackerTimeUtc DESC
+            ) p ORDER BY t.ID;
+            """,db);
+        await using var r=await cmd.ExecuteReaderAsync(ct);
+        var vehicles=new List<VehicleView>();DateTimeOffset? retrieved=null;
+        while(await r.ReadAsync(ct))
+        {
+            DateTimeOffset? stamp=r.IsDBNull(5)?null:new DateTimeOffset(DateTime.SpecifyKind(r.GetDateTime(5),DateTimeKind.Utc));
+            bool? valid=r.IsDBNull(9)?null:r.GetBoolean(9);
+            if(!r.IsDBNull(10)){var seen=new DateTimeOffset(DateTime.SpecifyKind(r.GetDateTime(10),DateTimeKind.Utc));if(retrieved is null||seen>retrieved)retrieved=seen;}
+            vehicles.Add(new(r.GetGuid(0),r.GetString(1),r.IsDBNull(2)?null:r.GetString(2),r.IsDBNull(3)?null:r.GetString(3),r.IsDBNull(4)?null:r.GetBoolean(4),stamp,
+                valid==true&&!r.IsDBNull(6)?r.GetDouble(6):null,valid==true&&!r.IsDBNull(7)?r.GetDouble(7):null,r.IsDBNull(8)?null:r.GetDouble(8),valid));
+        }
+        return new(retrieved,vehicles.Count,vehicles,"restored_cache");
+    }
+    public async Task<string?> ResolveImei(Guid id,CancellationToken ct)
+    {
+        await using var db=new SqlConnection(Connection);await db.OpenAsync(ct);
+        await using var cmd=new SqlCommand("SELECT Imei FROM fleet.Trackers WHERE Guid=@id",db);
+        cmd.Parameters.Add("@id",SqlDbType.UniqueIdentifier).Value=id;
+        return await cmd.ExecuteScalarAsync(ct) as string;
     }
     private static string? Limit(string? s,int length)=>s is null?null:s[..Math.Min(s.Length,length)];
     public async Task<object> ReadHistory(Guid id,DateTimeOffset start,DateTimeOffset end,CancellationToken ct)

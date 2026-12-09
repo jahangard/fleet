@@ -42,5 +42,21 @@ app.MapGet("/api/v2/history/{id:guid}", async (Guid id,DateTimeOffset start,Date
     var history=await sql.ReadHistory(id,start,end,ct);
     return Results.Ok(history);
 });
+app.MapPost("/api/v2/history/import",async (HistoryImportRequest request,SyncCoordinator coordinator,CancellationToken ct)=>{
+    var result=await coordinator.ImportHistory(request,ct);
+    return Results.Json(result,statusCode:result.Ok?200:result.Outcome switch {
+        "invalid_interval"=>400,"unknown_tracker"=>404,"busy"=>409,"cooldown"=>429,"database_not_configured"=>503,_=>502});
+});
 app.MapHub<FleetHub>("/hubs/fleet");
+var store=app.Services.GetRequiredService<SqlTelemetryStore>();
+if(store.IsConfigured)
+{
+    try
+    {
+        using var restoreBudget=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var restored=await store.Restore(restoreBudget.Token);
+        app.Services.GetRequiredService<FleetState>().Publish(restored);
+    }
+    catch(Exception e){app.Logger.LogWarning("SQL restore failed: {ErrorType}; starting with empty state.",e.GetType().Name);}
+}
 app.Run();
