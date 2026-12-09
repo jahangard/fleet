@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { RadpooApiMonitor } from './RadpooApiMonitor';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -43,6 +44,7 @@ interface RadpooIntegrationHubProps {
 
 type HubTab =
   | 'overview'
+  | 'api_monitor'
   | 'parameters'
   | 'safety_security'
   | 'maintenance'
@@ -356,6 +358,7 @@ export const RadpooIntegrationHub: React.FC<RadpooIntegrationHubProps> = ({
         <div className="flex items-center gap-xs px-md bg-surface-secondary border-b border-border-standard overflow-x-auto">
           {[
             { id: 'overview' as HubTab, label: 'لاگ تست API و قابلیت‌های غیرفعال' },
+            { id: 'api_monitor' as HubTab, label: 'مانیتور درخواست و پاسخ API' },
             { id: 'parameters' as HubTab, label: 'کشف پارامترها و تایید واحدها' },
             { id: 'safety_security' as HubTab, label: 'رفتار راننده و امنیت ردیاب' },
             { id: 'maintenance' as HubTab, label: 'نگهداری پیشگیرانه (PM)' },
@@ -375,6 +378,8 @@ export const RadpooIntegrationHub: React.FC<RadpooIntegrationHubProps> = ({
             </button>
           ))}
         </div>
+
+        {activeTab === 'api_monitor' && <RadpooApiMonitor />}
 
         {/* TAB 1: API LOG & UNSUPPORTED FEATURES */}
         {activeTab === 'overview' && (

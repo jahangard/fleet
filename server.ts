@@ -14,6 +14,7 @@ import {
   verifyHistoryMessages,
 } from './server/radpooClient.ts';
 import { radpooStore } from './server/radpooStore.ts';
+import { listApiTraces, getApiTrace } from './server/radpooTrace.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -53,6 +54,16 @@ async function startServer() {
       fleetCount: radpooStore.inventoryByImei.size,
       isHistoricalSnapshot: radpooStore.isHistoricalSnapshot,
     });
+  });
+
+  app.get('/api/radpoo/traces', (_req, res) => {
+    res.json({ entries: listApiTraces(), retention: 100 });
+  });
+
+  app.get('/api/radpoo/traces/:id', (req, res) => {
+    const trace = getApiTrace(req.params.id);
+    if (!trace) { res.status(404).json({ message: 'درخواست در حافظه فعلی وجود ندارد.' }); return; }
+    res.json(trace);
   });
 
   app.get('/api/radpoo/state', (_req, res) => {

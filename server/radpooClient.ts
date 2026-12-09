@@ -5,6 +5,7 @@ import {
   validateInventoryObjects,
 } from './radpooParser.ts';
 import { radpooStore } from './radpooStore.ts';
+import { recordApiTrace, previewResponse, sanitizedRequestUrl, type ApiTraceEntry } from './radpooTrace.ts';
 import { historyCommand, locationCommand, parseProviderTimestamp, radpooUrl } from './radpooProtocol.ts';
 import type {
   ApiTestLogEntry,
@@ -100,7 +101,28 @@ async function fetchRadpooCommand(
   error?: string;
 }> {
   const cfg = getUpstreamConfig();
+  const started = Date.now();
+  const secrets = [process.env.RADPOO_API_KEY || '', process.env.RADPOO_GATEWAY_TOKEN || ''].map(v => v.trim()).filter(Boolean);
+  const traceBase = {
+    startedAt: new Date(started).toISOString(),
+    command: cmd.split(',')[0],
+    method: 'GET' as const,
+    url: (() => { try { return sanitizedRequestUrl(radpooUrl(cfg.baseUrl, cmd), secrets); } catch { return '[Invalid provider URL]'; } })(),
+    headerNames: Object.keys(cfg.headers),
+    source: cfg.mode,
+    attempt: attempt + 1,
+  };
+  let status: number | null = null;
+  let contentType: string | null = null;
+  const logTrace = (outcome: ApiTraceEntry['outcome'], error: string | null, raw?: string) => {
+    recordApiTrace({
+      ...traceBase, outcome, error, httpStatus: status, contentType,
+      durationMs: Date.now() - started,
+      ...(raw === undefined ? { responsePreview: null, bodyTruncated: false, responseBytes: null } : previewResponse(raw, secrets)),
+    });
+  };
   if (cfg.mode === 'not_configured') {
+    logTrace('not_configured', 'Provider credential or authorized gateway is not configured.');
     return {
       ok: false,
       httpStatus: null,
@@ -111,20 +133,21 @@ async function fetchRadpooCommand(
     };
   }
 
-  const targetUrl = radpooUrl(cfg.baseUrl, cmd);
-  const started = Date.now();
-
   try {
+    const targetUrl = radpooUrl(cfg.baseUrl, cmd);
     const res = await fetch(targetUrl, {
       method: 'GET',
       headers: cfg.headers,
       signal: AbortSignal.timeout(15_000),
       redirect: 'error',
     });
-    const durationMs = Date.now() - started;
+    status = res.status;
+    contentType = res.headers.get('content-type')?.split(';')[0] || null;
     const rawText = await res.text();
+    const durationMs = Date.now() - started;
 
     if (!res.ok) {
+      logTrace('http_error', 'HTTP ' + res.status, rawText);
       if (res.status >= 500 && attempt < 1) {
         await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
         return fetchRadpooCommand(cmd, attempt + 1);
@@ -139,6 +162,7 @@ async function fetchRadpooCommand(
 
     const parsed = safeJsonParse(rawText);
     if (!parsed.ok) {
+      logTrace('invalid_response', 'Provider response failed JSON or business-response validation.', rawText);
       return {
         ok: false,
         httpStatus: res.status,
@@ -147,6 +171,7 @@ async function fetchRadpooCommand(
       };
     }
 
+    logTrace('success', null, rawText);
     return {
       ok: true,
       httpStatus: res.status,
@@ -155,6 +180,7 @@ async function fetchRadpooCommand(
     };
   } catch (err) {
     const durationMs = Date.now() - started;
+    logTrace('network_error', err instanceof Error && err.name === 'TimeoutError' ? 'Request timeout' : 'Network or response-read failure');
     if (attempt < 1) {
       await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
       return fetchRadpooCommand(cmd, attempt + 1);
