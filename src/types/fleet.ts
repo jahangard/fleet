@@ -19,7 +19,7 @@ export type ExecutiveSubView =
 
 export type LiveSubView = 'map' | 'sensors' | 'alarms' | 'wallboard' | 'zones' | 'history';
 
-export type MapDimensionMode = '2d' | '3d';
+export type MapDimensionMode = '2d' | '2.5d' | '3d';
 export type LiveTrackingScope = 'all' | 'follow';
 
 export type VehicleStatus = 'moving' | 'stopped' | 'idling' | 'offline' | 'unknown';

@@ -44,6 +44,7 @@ import {
   ShahidRajaeeMapHandle,
 } from './ShahidRajaee2DMap';
 import { ShahidRajaee3DMap } from './ShahidRajaee3DMap';
+import { CompactFleetView } from '../features/fleet-3d/CompactFleetView';
 
 interface LiveFleetControlProps {
   subView: LiveSubView;
@@ -415,6 +416,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                 <MapIcon className="w-[14px] h-[14px]" aria-hidden="true" />
                 <span>دو بعدی</span>
               </button>
+              <button type="button" onClick={() => setMapDimension('2.5d')} className={`h-[30px] px-widget font-label text-label-md whitespace-nowrap ${mapDimension === '2.5d' ? 'bg-primary text-on-primary' : 'text-text-secondary hover:bg-surface-hover'}`}>۲٫۵ بعدی سبک</button>
               <button
                 type="button"
                 onClick={() => setMapDimension('3d')}
@@ -989,6 +991,8 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                   }}
                   onMeasuredMetersChange={setMeasuredMeters}
                 />
+              ) : mapDimension === '2.5d' ? (
+                <CompactFleetView ref={mapHandleRef} vehicles={visibleMapVehicles} selectedVehicle={selectedVehicle} trackingScope={trackingScope} onSelectVehicle={(id)=>{onSelectVehicle(id);setPopupOpen(true);}} onFallback={()=>setMapDimension('2d')} />
               ) : (
                 <ShahidRajaee3DMap
                   ref={mapHandleRef}
@@ -1030,7 +1034,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                       isLiveStreaming ? 'bg-success animate-pulse' : 'bg-offline'
                     }`}
                   />
-                  <span>{mapDimension === '3d' ? 'زنده · سه بعدی' : 'زنده · دو بعدی'}</span>
+                  <span>{mapDimension === '2.5d' ? 'نمای سبک · داده موجود' : mapDimension === '3d' ? 'سه بعدی · داده موجود' : 'دو بعدی · داده موجود'}</span>
                 </span>
                 <span className="text-text-muted">·</span>
                 {trackingScope === 'all' ? (

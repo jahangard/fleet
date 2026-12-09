@@ -1,0 +1,132 @@
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Vehicle, LiveTrackingScope } from '../../types/fleet';
+import type { ShahidRajaeeMapHandle } from '../../components/ShahidRajaee2DMap';
+import { localMeters, validPoint } from './spatial';
+import { disposeScene, vehicleParts } from './VehicleModel';
+
+type Props={vehicles:Vehicle[];selectedVehicle?:Vehicle;trackingScope:LiveTrackingScope;onSelectVehicle:(id:string)=>void;onFallback:()=>void};
+const colors: Record<string,number>={moving:0x1e8e3e,stopped:0xd97706,idling:0x7955a8,offline:0x64748b,unknown:0x9ca3af};
+type Quality='performance'|'balanced'|'high';
+const LIMIT=3000;
+export const CompactFleetView=forwardRef<ShahidRajaeeMapHandle,Props>(function CompactFleetView(props,ref){
+  const mount=useRef<HTMLDivElement>(null);
+  const latest=useRef(props);latest.current=props;
+  const qualityRef=useRef<Quality>('balanced');
+  const [quality,setQuality]=useState<Quality>('balanced');
+  const [error,setError]=useState('');
+  const [stats,setStats]=useState({fps:0,count:0,calls:0,detail:false});
+  const actions=useRef<ShahidRajaeeMapHandle|null>(null);
+  useImperativeHandle(ref,()=>({zoomIn:()=>actions.current?.zoomIn(),zoomOut:()=>actions.current?.zoomOut(),fitAll:()=>actions.current?.fitAll()}),[]);
+  useEffect(()=>{qualityRef.current=quality;},[quality]);
+  useEffect(()=>{
+    const root=mount.current;if(!root)return;
+    let renderer:THREE.WebGLRenderer;
+    try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});}
+    catch{setError('WebGL در این دستگاه قابل استفاده نیست.');return;}
+    const scene=new THREE.Scene();scene.background=new THREE.Color(0xe5e9ed);
+    const camera=new THREE.OrthographicCamera(-500,500,500,-500,.1,10000000);
+    camera.position.set(350,500,350);
+    const controls=new OrbitControls(camera,renderer.domElement);
+    controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.47;
+    scene.add(new THREE.HemisphereLight(0xffffff,0x667788,2),new THREE.DirectionalLight(0xffffff,1.4));
+    const grid=new THREE.GridHelper(2000,40,0x8294a0,0xc3cdd3);scene.add(grid);
+    const parts=vehicleParts();
+    const meshes=parts.map(p=>{
+      const mesh=new THREE.InstancedMesh(p.geometry,new THREE.MeshLambertMaterial({color:p.body?0xffffff:p.color}),LIMIT);
+      mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);return mesh;
+    });
+    const overview=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0xffffff}),LIMIT);
+    overview.count=0;overview.frustumCulled=false;scene.add(overview);
+    const rings=new THREE.InstancedMesh(new THREE.RingGeometry(.78,1,20).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}),LIMIT);
+    rings.count=0;rings.frustumCulled=false;scene.add(rings);
+    const dummy=new THREE.Object3D(), color=new THREE.Color(), offset=new THREE.Vector3();
+    let ids:string[]=[];let origin:{latitude:number;longitude:number}|null=null;
+    let positions:Array<{x:number;z:number;v:Vehicle}>=[];let span=1000;let hasFit=false;
+    let prevVehicles:Vehicle[]|null=null;
+    let ratio=0;let raf=0;let disposed=false;let previousFrame=0,frames=0,lastStats=performance.now();
+    const resize=()=>{
+      const w=Math.max(1,root.clientWidth),h=Math.max(1,root.clientHeight),aspect=w/h;
+      camera.left=-span*aspect/2;camera.right=span*aspect/2;camera.top=span/2;camera.bottom=-span/2;
+      camera.updateProjectionMatrix();renderer.setSize(w,h);
+    };
+    const rebuild=()=>{
+      const valid=latest.current.vehicles.filter(v=>validPoint(v.lat,v.lng)&&(!v.radpoo||v.radpoo.locValid));
+      const list=valid.slice(0,LIMIT);
+      if(!origin&&list.length)origin={latitude:list[0].lat!,longitude:list[0].lng!};
+      positions=origin?list.map(v=>({...localMeters({latitude:v.lat!,longitude:v.lng!},origin!),v})):[];
+      ids=positions.map(p=>p.v.id);
+    };
+    const fit=()=>{
+      if(!positions.length)return;
+      const xs=positions.map(p=>p.x),zs=positions.map(p=>p.z);
+      const center=new THREE.Vector3((Math.min(...xs)+Math.max(...xs))/2,0,(Math.min(...zs)+Math.max(...zs))/2);
+      span=Math.max(60,(Math.max(...zs)-Math.min(...zs))*1.6,(Math.max(...xs)-Math.min(...xs))*1.6/Math.max(.1,root.clientWidth/root.clientHeight));
+      camera.zoom=1;camera.position.copy(center).add(new THREE.Vector3(span*.6,span,span*.6));
+      controls.target.copy(center);grid.position.copy(center);grid.scale.setScalar(Math.max(1,span/1000));
+      resize();controls.update();hasFit=true;
+    };
+    actions.current={zoomIn:()=>{camera.zoom=Math.min(100,camera.zoom*1.3);camera.updateProjectionMatrix();},zoomOut:()=>{camera.zoom=Math.max(.05,camera.zoom/1.3);camera.updateProjectionMatrix();},fitAll:fit};
+    const observer=new ResizeObserver(resize);observer.observe(root);root.appendChild(renderer.domElement);resize();
+    const ray=new THREE.Raycaster();let down=[0,0];
+    const pointerDown=(e:PointerEvent)=>{down=[e.clientX,e.clientY];};
+    const pointerUp=(e:PointerEvent)=>{
+      if(Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+      const rect=renderer.domElement.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),camera);
+      const hit=ray.intersectObjects([overview,...meshes].filter(m=>m.visible),false)[0];
+      if(hit?.instanceId!==undefined&&ids[hit.instanceId])latest.current.onSelectVehicle(ids[hit.instanceId]);
+    };
+    const lost=(e:Event)=>{e.preventDefault();setError('ارتباط WebGL قطع شد؛ به نمای دوبعدی برگردید.');};
+    renderer.domElement.addEventListener('pointerdown',pointerDown);renderer.domElement.addEventListener('pointerup',pointerUp);renderer.domElement.addEventListener('webglcontextlost',lost);
+    const render=(now:number)=>{
+      if(disposed)return;raf=requestAnimationFrame(render);
+      const q=qualityRef.current;if(now-previousFrame<(q==='performance'?32:15))return;previousFrame=now;
+      if(latest.current.vehicles!==prevVehicles){prevVehicles=latest.current.vehicles;rebuild();if(!hasFit&&positions.length)fit();}
+      const desired=q==='performance'?1:Math.min(window.devicePixelRatio||1,q==='high'?2:1.5);
+      if(ratio!==desired){ratio=desired;renderer.setPixelRatio(ratio);resize();}
+      const selected=positions.find(p=>p.v.id===latest.current.selectedVehicle?.id);
+      if(latest.current.trackingScope==='follow'&&selected&&!selected.v.radpoo?.communicationInterrupted){
+        const delta=new THREE.Vector3(selected.x,0,selected.z).sub(controls.target);
+        controls.target.add(delta);camera.position.add(delta);
+      }
+      controls.update();
+      const metersPerPixel=span/camera.zoom/Math.max(1,root.clientHeight);
+      const detailed=q!=='performance'&&metersPerPixel<1.3;
+      const size=Math.max(4,metersPerPixel*8);
+      overview.visible=!detailed;overview.count=detailed?0:positions.length;
+      rings.count=positions.length;
+      meshes.forEach(m=>{m.visible=detailed;m.count=detailed?positions.length:0;});
+      positions.forEach((p,i)=>{
+        const v=p.v,yaw=THREE.MathUtils.degToRad(180-v.headingDeg),scale=Math.max(1,metersPerPixel*2);
+        color.setHex(v.hasCriticalAlert?0xdc2626:colors[v.status]??colors.unknown);
+        dummy.rotation.set(0,yaw,0);
+        dummy.position.set(p.x,size*.15,p.z);dummy.scale.set(size*.65,size*.3,size);dummy.updateMatrix();
+        overview.setMatrixAt(i,dummy.matrix);overview.setColorAt(i,color);
+        dummy.position.set(p.x,.03,p.z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(Math.max(size*.9,4));dummy.updateMatrix();
+        rings.setMatrixAt(i,dummy.matrix);rings.setColorAt(i,v.id===latest.current.selectedVehicle?.id?new THREE.Color(0x2563eb):color);
+        if(detailed)parts.forEach((part,j)=>{
+          offset.set(...part.position).multiplyScalar(scale).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+          dummy.position.set(p.x+offset.x,offset.y,p.z+offset.z);dummy.rotation.set(0,yaw,0);dummy.scale.setScalar(scale);dummy.updateMatrix();
+          meshes[j].setMatrixAt(i,dummy.matrix);if(part.body)meshes[j].setColorAt(i,color);
+        });
+      });
+      [overview,rings,...meshes].forEach(m=>{if(m.visible){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}});
+      renderer.render(scene,camera);frames++;
+      if(now-lastStats>=1000){setStats({fps:Math.round(frames*1000/(now-lastStats)),count:positions.length,calls:renderer.info.render.calls,detail:detailed});frames=0;lastStats=now;}
+    };raf=requestAnimationFrame(render);
+    return()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();controls.dispose();renderer.domElement.removeEventListener('pointerdown',pointerDown);renderer.domElement.removeEventListener('pointerup',pointerUp);renderer.domElement.removeEventListener('webglcontextlost',lost);disposeScene(scene);grid.geometry.dispose();(grid.material as THREE.Material).dispose();renderer.dispose();renderer.domElement.remove();actions.current=null;};
+  },[]);
+  return <div className="relative w-full h-full min-h-[420px] bg-surface-secondary">
+    <div ref={mount} className="absolute inset-0"/>
+    <div className="absolute bottom-sm left-sm z-20 bg-surface border border-border-standard rounded-sm p-sm space-y-xs text-label-sm">
+      <div className="font-medium">نمای سبک ۲٫۵ بعدی — شماتیک مختصات واقعی</div>
+      <div dir="ltr" className="font-code">{stats.count} vehicles · {stats.fps} FPS · {stats.calls} draws · {stats.detail?'3D':'LOD icons'}</div>
+      <label className="flex gap-xs items-center">کیفیت <select value={quality} onChange={e=>setQuality(e.target.value as Quality)} className="border border-border-standard rounded-sm bg-surface px-xs"><option value="performance">سبک</option><option value="balanced">متعادل</option><option value="high">زیاد</option></select></label>
+      <p className="text-text-secondary">بدون نقشه پایه؛ زون و اندازه‌گیری در نمای قبلی.</p>
+    </div>
+    {stats.count===0&&!error&&<div className="absolute top-1/2 left-1/2 -translate-x-1/2 bg-surface p-sm border rounded-sm text-label-sm">در انتظار مختصات معتبر</div>}
+    {error&&<div className="absolute inset-0 flex flex-col items-center justify-center bg-surface gap-sm z-30"><p>{error}</p><button type="button" onClick={props.onFallback} className="bg-primary-action text-on-primary-action p-sm rounded-sm">بازگشت به ۲ بعدی</button></div>}
+  </div>;
+});
