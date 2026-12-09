@@ -79,7 +79,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    fetchRadpooState()
+    const refreshState = () => fetchRadpooState()
       .then((state) => {
         if (!active) return;
         setRadpooState(state);
@@ -102,8 +102,17 @@ export default function App() {
         if (active) setRadpooLoading(false);
       });
 
+    void refreshState();
+    // Read the existing internal cache only; never trigger upstream polling here.
+    let pending = false;
+    const timer = window.setInterval(async () => {
+      if (pending) return;
+      pending = true;
+      try { await refreshState(); } finally { pending = false; }
+    }, 5000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
   }, []);
 

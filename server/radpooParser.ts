@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { parseProviderTimestamp } from './radpooProtocol.ts';
 import type {
   ApiTestLogEntry,
   ElectricalDiagnostics,
@@ -239,7 +240,8 @@ function normalizeSingleLocationRecord(
  */
 export function parseLocationPayload(
   rawPayload: unknown,
-  knownImeis?: Set<string>
+  knownImeis?: Set<string>,
+  fallbackImei?: string
 ): {
   records: ParsedLocationRecord[];
   shapeDetected: 'single_object' | 'array' | 'imei_keyed_object' | 'empty_or_invalid';
@@ -248,13 +250,16 @@ export function parseLocationPayload(
     return { records: [], shapeDetected: 'empty_or_invalid' };
   }
 
+  const allowed = (record: ParsedLocationRecord | null): record is ParsedLocationRecord =>
+    record !== null && (!knownImeis || knownImeis.has(record.imei));
+
   // Shape 2: Array of telemetry objects
   if (Array.isArray(rawPayload)) {
     const records: ParsedLocationRecord[] = [];
     for (const entry of rawPayload) {
       if (isTelemetryRecordLike(entry)) {
-        const parsed = normalizeSingleLocationRecord(entry);
-        if (parsed) records.push(parsed);
+        const parsed = normalizeSingleLocationRecord(entry, fallbackImei);
+        if (allowed(parsed)) records.push(parsed);
       }
     }
     return { records, shapeDetected: 'array' };
@@ -268,18 +273,18 @@ export function parseLocationPayload(
     const records: ParsedLocationRecord[] = [];
     for (const entry of arr) {
       if (isTelemetryRecordLike(entry)) {
-        const parsed = normalizeSingleLocationRecord(entry);
-        if (parsed) records.push(parsed);
+        const parsed = normalizeSingleLocationRecord(entry, fallbackImei);
+        if (allowed(parsed)) records.push(parsed);
       }
     }
     return { records, shapeDetected: 'array' };
   }
 
   // Shape 1: Single telemetry object
-  if (isTelemetryRecordLike(obj) && asTrimmedString(obj.imei)) {
-    const single = normalizeSingleLocationRecord(obj);
+  if (isTelemetryRecordLike(obj) && (asTrimmedString(obj.imei) || fallbackImei)) {
+    const single = normalizeSingleLocationRecord(obj, fallbackImei);
     return {
-      records: single ? [single] : [],
+      records: allowed(single) ? [single] : [],
       shapeDetected: 'single_object',
     };
   }
@@ -290,7 +295,7 @@ export function parseLocationPayload(
     const isImeiKey = /^\d{8,20}$/.test(key) || Boolean(knownImeis?.has(key));
     if (!isImeiKey || !isTelemetryRecordLike(value)) continue;
     const parsed = normalizeSingleLocationRecord(value, key);
-    if (parsed) records.push(parsed);
+    if (allowed(parsed) && parsed.imei === key) records.push(parsed);
   }
 
   return {
@@ -299,7 +304,7 @@ export function parseLocationPayload(
   };
 }
 
-export function parseMessagesPayload(rawPayload: unknown): {
+export function parseMessagesPayload(rawPayload: unknown, requestedImei?: string): {
   records: ParsedLocationRecord[];
   outcome: ApiTestLogEntry['outcome'];
 } {
@@ -311,7 +316,7 @@ export function parseMessagesPayload(rawPayload: unknown): {
     if (rawPayload.length === 0) {
       return { records: [], outcome: 'success_empty' };
     }
-    const parsed = parseLocationPayload(rawPayload);
+    const parsed = parseLocationPayload(rawPayload, requestedImei ? new Set([requestedImei]) : undefined, requestedImei);
     return {
       records: parsed.records,
       outcome: parsed.records.length > 0 ? 'success_with_records' : 'success_empty',
@@ -330,7 +335,7 @@ export function parseMessagesPayload(rawPayload: unknown): {
       }
       return { records: [], outcome: 'provider_error' };
     }
-    const parsed = parseLocationPayload(rawPayload);
+    const parsed = parseLocationPayload(rawPayload, requestedImei ? new Set([requestedImei]) : undefined, requestedImei);
     return {
       records: parsed.records,
       outcome: parsed.records.length > 0 ? 'success_with_records' : 'success_empty',
@@ -370,11 +375,8 @@ function makeDiagSource(
 }
 
 function computeFreshnessSeconds(dtTracker: string | null, dtServer: string | null): number | null {
-  const ref = dtServer || dtTracker;
-  if (!ref) return null;
-  const iso = ref.includes('T') ? ref : ref.replace(' ', 'T');
-  const ts = Date.parse(iso.endsWith('Z') ? iso : `${iso}Z`);
-  if (!Number.isFinite(ts)) return null;
+  const ts = parseProviderTimestamp(dtTracker) ?? parseProviderTimestamp(dtServer);
+  if (ts === null) return null;
   return Math.max(0, Math.round((Date.now() - ts) / 1000));
 }
 

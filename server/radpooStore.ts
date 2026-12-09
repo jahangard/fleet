@@ -1,3 +1,4 @@
+import { parseProviderTimestamp } from './radpooProtocol.ts';
 import type {
   ApiTestLogEntry,
   ConnectionMode,
@@ -496,6 +497,10 @@ class RadpooStateStore {
     }
 
     for (const loc of locations) {
+      const previous = this.locationsByImei.get(loc.imei);
+      const previousTime = parseProviderTimestamp(previous?.dtTracker) ?? parseProviderTimestamp(previous?.dtServer);
+      const incomingTime = parseProviderTimestamp(loc.dtTracker) ?? parseProviderTimestamp(loc.dtServer);
+      if (previousTime !== null && (incomingTime === null || incomingTime < previousTime)) continue;
       this.locationsByImei.set(loc.imei, loc);
       // Ensure inventory holds a reference even if locations-only snapshot was imported
       if (!this.inventoryByImei.has(loc.imei)) {

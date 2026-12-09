@@ -5,6 +5,7 @@ import {
   validateInventoryObjects,
 } from './radpooParser.ts';
 import { radpooStore } from './radpooStore.ts';
+import { historyCommand, locationCommand, parseProviderTimestamp, radpooUrl } from './radpooProtocol.ts';
 import type {
   ApiTestLogEntry,
   HardwareThresholdConfig,
@@ -15,7 +16,7 @@ import type {
 
 const DEFAULT_RADPOO_BASE_URL = 'https://api.radpoo.com/v1/user';
 const CACHE_TTL_MS = 15_000;
-const MAX_CONCURRENT_BATCHES = 2;
+const MAX_CONCURRENT_BATCHES = 1;
 const BATCH_SIZE = 5;
 
 let lastLiveFetchMs = 0;
@@ -24,7 +25,7 @@ let inflightSyncPromise: Promise<{ ok: boolean; message: string }> | null = null
 function isAllowedGatewayUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
     const host = parsed.hostname.toLowerCase();
     // Block cloud metadata endpoints (SSRF protection)
     if (
@@ -60,8 +61,8 @@ function getUpstreamConfig(): {
       };
     }
     const headers: Record<string, string> = {};
-    if (gatewayToken) headers['authorization'] = `Bearer ${gatewayToken}`;
-    if (apiKey) headers['api-key'] = apiKey;
+    if (!gatewayToken) return { mode: 'not_configured', baseUrl: DEFAULT_RADPOO_BASE_URL, headers: {}, error: 'RADPOO_GATEWAY_TOKEN is required for gateway mode.' };
+    headers['authorization'] = `Bearer ${gatewayToken}`;
     return { mode: 'live_gateway', baseUrl: gatewayUrl.replace(/\/+$/, ''), headers };
   }
 
@@ -88,20 +89,8 @@ function getUpstreamConfig(): {
   };
 }
 
-function buildRadpooUrl(baseUrl: string, cmd: string, extraParams?: Record<string, string>): string {
-  const url = new URL(baseUrl);
-  url.searchParams.set('cmd', cmd);
-  if (extraParams) {
-    for (const [k, v] of Object.entries(extraParams)) {
-      url.searchParams.set(k, v);
-    }
-  }
-  return url.toString();
-}
-
 async function fetchRadpooCommand(
   cmd: string,
-  extraParams?: Record<string, string>,
   attempt = 0
 ): Promise<{
   ok: boolean;
@@ -122,7 +111,7 @@ async function fetchRadpooCommand(
     };
   }
 
-  const targetUrl = buildRadpooUrl(cfg.baseUrl, cmd, extraParams);
+  const targetUrl = radpooUrl(cfg.baseUrl, cmd);
   const started = Date.now();
 
   try {
@@ -130,6 +119,7 @@ async function fetchRadpooCommand(
       method: 'GET',
       headers: cfg.headers,
       signal: AbortSignal.timeout(15_000),
+      redirect: 'error',
     });
     const durationMs = Date.now() - started;
     const rawText = await res.text();
@@ -137,7 +127,7 @@ async function fetchRadpooCommand(
     if (!res.ok) {
       if (res.status >= 500 && attempt < 1) {
         await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
-        return fetchRadpooCommand(cmd, extraParams, attempt + 1);
+        return fetchRadpooCommand(cmd, attempt + 1);
       }
       return {
         ok: false,
@@ -167,7 +157,7 @@ async function fetchRadpooCommand(
     const durationMs = Date.now() - started;
     if (attempt < 1) {
       await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
-      return fetchRadpooCommand(cmd, extraParams, attempt + 1);
+      return fetchRadpooCommand(cmd, attempt + 1);
     }
     const msg = err instanceof Error ? err.message : 'خطای ارتباط شبکه با RADPOO';
     return {
@@ -213,6 +203,7 @@ function appendApiLog(entry: Omit<ApiTestLogEntry, 'id' | 'timestamp'>) {
 export async function syncFleetFromProvider(options?: {
   vehicleIds?: string[];
   forceRefresh?: boolean;
+  inventoryOnly?: boolean;
 }): Promise<{ ok: boolean; message: string }> {
   const upstream = getUpstreamConfig();
   if (upstream.mode === 'not_configured') {
@@ -224,7 +215,7 @@ export async function syncFleetFromProvider(options?: {
   }
 
   const now = Date.now();
-  if (!options?.forceRefresh && now - lastLiveFetchMs < CACHE_TTL_MS && radpooStore.inventoryByImei.size > 0) {
+  if (!options?.inventoryOnly && now - lastLiveFetchMs < CACHE_TTL_MS && radpooStore.inventoryByImei.size > 0) {
     radpooStore.syncMetrics.cacheHits++;
     return { ok: true, message: 'پاسخ از حافظه نهان معتبر سرور (TTL 15s) بازیابی شد.' };
   }
@@ -277,13 +268,19 @@ export async function syncFleetFromProvider(options?: {
         return { ok: true, message: 'فهرست ناوگان خالی است (۰ رکورد معتبر).' };
       }
 
+      if (options?.inventoryOnly) {
+        radpooStore.ingestInventoryAndLocations(objects, [], upstream.mode, false, 'فهرست واقعی RADPOO؛ موقعیت‌ها هنوز همگام نشده‌اند');
+        return { ok: true, message: `${objects.length} ردیاب دریافت شد؛ دریافت موقعیت با همگام‌سازی دستی.` };
+      }
+
       // 2. Select target IMEIs (either subset requested or up to full inventory in batches of 5)
       let targetImeis = objects.map((o) => o.imei);
       if (options?.vehicleIds && options.vehicleIds.length > 0) {
         const subset = options.vehicleIds
           .map((id) => radpooStore.resolveImeiByVehicleId(id))
           .filter((x): x is string => Boolean(x));
-        if (subset.length > 0) targetImeis = subset;
+        targetImeis = [...new Set(subset.filter((id) => objects.some((o) => o.imei === id)))];
+        if (!targetImeis.length) return { ok: false, message: 'هیچ ردیاب مجازی در انتخاب فعلی وجود ندارد.' };
       }
 
       const batches: string[][] = [];
@@ -291,21 +288,24 @@ export async function syncFleetFromProvider(options?: {
         batches.push(targetImeis.slice(i, i + BATCH_SIZE));
       }
 
-      const knownSet = new Set(objects.map((o) => o.imei));
       const allLocations = [];
       let totalLocDuration = 0;
       let batchErrors = 0;
 
+      let blockedStatus: number | null = null;
       const batchResults = await runWithConcurrency(batches, MAX_CONCURRENT_BATCHES, async (chunk) => {
-        const res = await fetchRadpooCommand('OBJECT_GET_LOCATIONS', {
-          imeis: chunk.join(';'),
-        });
+        if (blockedStatus !== null) { batchErrors++; return []; }
+        const res = await fetchRadpooCommand(locationCommand(chunk));
         totalLocDuration += res.durationMs;
         if (!res.ok) {
           batchErrors++;
+          if (res.httpStatus === 429 || res.httpStatus === 401 || res.httpStatus === 403) {
+            blockedStatus = res.httpStatus;
+          }
           return [];
         }
-        const parsed = parseLocationPayload(res.data, knownSet);
+        const parsed = parseLocationPayload(res.data, new Set(chunk), chunk.length === 1 ? chunk[0] : undefined);
+        if (!parsed.records.length) batchErrors++;
         return parsed.records;
       });
 
@@ -318,7 +318,7 @@ export async function syncFleetFromProvider(options?: {
         source: logSource,
         httpStatus: batchErrors === batches.length ? null : 200,
         durationMs: Math.round(totalLocDuration / Math.max(1, batches.length)),
-        outcome: allLocations.length > 0 ? 'success_with_records' : 'success_empty',
+        outcome: allLocations.length > 0 ? 'success_with_records' : batchErrors > 0 ? 'provider_error' : 'success_empty',
         recordCount: allLocations.length,
         note: `${allLocations.length} رکورد موقعیت معتبر دریافت شد${batchErrors > 0 ? ` (${batchErrors} دسته ناموفق)` : ''}.`,
       });
@@ -329,6 +329,11 @@ export async function syncFleetFromProvider(options?: {
           : 'اتصال مستقیم بک‌اند RADPOO';
       radpooStore.ingestInventoryAndLocations(objects, allLocations, upstream.mode, false, sourceLabel);
       lastLiveFetchMs = Date.now();
+      if (batchErrors > 0) {
+        radpooStore.lastError = `همگام‌سازی ناقص: ${batchErrors} دسته بدون پاسخ معتبر${blockedStatus ? ` (HTTP ${blockedStatus})` : ''}.`;
+        if (!allLocations.length) radpooStore.connectionMode = 'connectivity_error';
+        return { ok: false, message: radpooStore.lastError };
+      }
 
       return {
         ok: true,
@@ -400,17 +405,13 @@ export async function verifyHistoryMessages(
     return { ok: false, outcome: 'provider_error', recordCount: 0, message: msg };
   }
 
-  const parsedAnchor = Date.parse(refTimestamp.replace(' ', 'T') + (refTimestamp.endsWith('Z') ? '' : 'Z'));
-  const anchorMs = Number.isFinite(parsedAnchor) ? parsedAnchor : Date.now();
+  const anchorMs = parseProviderTimestamp(refTimestamp);
+  if (anchorMs === null) return { ok: false, outcome: 'invalid_request', recordCount: 0, message: 'مهر زمانی ردیاب نامعتبر است.' };
   const safeWindow = Math.min(24 * 60, Math.max(15, Number(windowMinutes) || 60));
   const dtf = formatRadpooDateUtc(anchorMs - safeWindow * 60_000);
   const dtt = formatRadpooDateUtc(anchorMs + 5 * 60_000);
 
-  const res = await fetchRadpooCommand('OBJECT_GET_MESSAGES', {
-    imei,
-    dtf,
-    dtt,
-  });
+  const res = await fetchRadpooCommand(historyCommand(imei, dtf, dtt));
 
   const logSource: ApiTestLogEntry['source'] =
     upstream.mode === 'live_gateway' ? 'gateway_live' : 'backend_live';
@@ -440,7 +441,7 @@ export async function verifyHistoryMessages(
     };
   }
 
-  const parsed = parseMessagesPayload(res.data);
+  const parsed = parseMessagesPayload(res.data, imei);
   const msg =
     parsed.outcome === 'success_with_records'
       ? `${parsed.records.length} رکورد تاریخی واقعی دریافت و تایید شد؛ شاخص‌های تاریخی فعال شدند.`
@@ -694,6 +695,6 @@ export function updateMaintenanceScheduleStatus(
 export async function probeStartupConnection(): Promise<void> {
   const cfg = getUpstreamConfig();
   if (cfg.mode !== 'not_configured') {
-    await syncFleetFromProvider({ forceRefresh: true });
+    await syncFleetFromProvider({ inventoryOnly: true, forceRefresh: true });
   }
 }
