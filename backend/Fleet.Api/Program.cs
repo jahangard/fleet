@@ -7,11 +7,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(o => o.ListenLocalhost(5080));
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<FleetState>();
+builder.Services.AddSingleton<ApiTraceStore>();
 builder.Services.AddSingleton<SqlTelemetryStore>();
 builder.Services.AddSingleton<SyncCoordinator>();
 builder.Services.AddHostedService<PollingWorker>();
 builder.Services.AddHttpClient<RadpooClient>(c => c.Timeout = TimeSpan.FromSeconds(20))
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+    .RemoveAllLoggers(); // Do not log provider URLs containing tracker identifiers.
 var app = builder.Build();
 app.Use(async (ctx,next) =>
 {
@@ -30,6 +32,8 @@ app.MapGet("/api/v2/health", (FleetState state,SqlTelemetryStore sql,IConfigurat
     databaseConfigured=sql.IsConfigured, pollingEnabled=config.GetValue<bool>("Radpoo:PollingEnabled") && config.GetValue<bool>("Radpoo:RateLimitsVerified"), state=state.Read()
 });
 app.MapGet("/api/v2/fleet", (FleetState state) => state.Read());
+app.MapGet("/api/v2/traces",(ApiTraceStore traces)=>traces.List());
+app.MapGet("/api/v2/traces/{id:guid}",(Guid id,ApiTraceStore traces)=>traces.Find(id) is {} trace?Results.Ok(trace):Results.NotFound());
 app.MapPost("/api/v2/sync", async (SyncCoordinator coordinator,CancellationToken ct) =>
 {
     var result=await coordinator.RunAsync(ct);

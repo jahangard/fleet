@@ -25,4 +25,8 @@ using var history=JsonDocument.Parse("""
 var messages=ProviderProtocol.ParseHistory(history.RootElement,id,start,end);
 Check(messages.Count==2&&messages[0].LocationValid is null&&messages[1].LocationValid==true,"scoped history, dedupe, unknown validity, half-open interval");
 Check(ProviderProtocol.History(id,start,end)==$"OBJECT_GET_MESSAGES,{id},2025-01-01 12:00:00,2025-01-01 13:00:00;","history command");
+using var traceJson=JsonDocument.Parse("""{"111111111111111":{"imei":"111111111111111","api-key":"private-test","sim2_number":"12345","lat":35.1,"params":{"io239":1}}}""");
+var (preview,truncated)=ApiTraceStore.Preview(traceJson,"private-test");
+Check(preview is not null&&!preview.Contains("111111111111111")&&!preview.Contains("private-test")&&!preview.Contains("12345")&&preview.Contains("35.1")&&!truncated,"redacted trace");
+Check(!ApiTraceStore.MaskedUrl(ProviderProtocol.Locations(new[]{id})).Contains(id),"masked request URL");
 Console.WriteLine("All protocol checks passed.");
