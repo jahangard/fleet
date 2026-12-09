@@ -26,3 +26,24 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run build
+  dotnet-foundation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build backend/Fleet.Api/Fleet.Api.csproj --configuration Release
+      - run: dotnet run --project backend/Fleet.ProtocolTests --configuration Release
+      - name: Local HTTP smoke test (no credentials)
+        run: |
+          dotnet run --project backend/Fleet.Api --configuration Release --no-build > /tmp/fleet-api.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5080/api/v2/health > /tmp/fleet-health.json; then break; fi
+            sleep 1
+          done
+          python3 -c 'import json; d=json.load(open("/tmp/fleet-health.json")); assert d["ok"] and not d["providerConfigured"] and not d["pollingEnabled"]'
+          curl --fail --silent http://127.0.0.1:5080/api/v2/fleet | python3 -c 'import json,sys; assert json.load(sys.stdin)["vehicles"] == []'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://example.invalid' http://127.0.0.1:5080/api/v2/fleet)" = 403
