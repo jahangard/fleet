@@ -88,3 +88,25 @@ export function zoneCounts(points:GeoPoint[],zones:ZoneBounds[]) {
       p.latitude>=Math.min(a,c)&&p.latitude<=Math.max(a,c)&&p.longitude>=Math.min(b,d)&&p.longitude<=Math.max(b,d)).length};
   });
 }
+
+/** Only observed, contiguous sample intervals contribute to these estimates. */
+export function summarizeHistory(records:HistoryPoint[]) {
+  const segments=historySegments(records);
+  let distanceMeters=0,coveredSeconds=0,stationarySeconds=0, movingSeconds=0,unknownSeconds=0;
+  let validSamples=0;
+  for(const segment of segments){
+    validSamples+=segment.length;
+    for(let i=1;i<segment.length;i++){
+      const a=segment[i-1],b=segment[i],delta=localMeters(b,a),distance=Math.hypot(delta.x,delta.z),seconds=(b.ms-a.ms)/1000;
+      distanceMeters+=distance;coveredSeconds+=seconds;
+      if(a.speedKmh!==null&&b.speedKmh!==null&&a.speedKmh>=0&&b.speedKmh>=0){
+        if(a.speedKmh<=2&&b.speedKmh<=2&&distance<=10)stationarySeconds+=seconds;
+        else if(a.speedKmh>2&&b.speedKmh>2)movingSeconds+=seconds;
+        else unknownSeconds+=seconds;
+      }else unknownSeconds+=seconds;
+    }
+  }
+  const points=segments.flat(),first=points[0]?.ms??null,last=points[points.length-1]?.ms??null;
+  return {validSamples,totalSamples:records.length,first,last,distanceMeters,coveredSeconds,stationarySeconds,movingSeconds,unknownSeconds,
+    gapSeconds:first!==null&&last!==null?Math.max(0,(last-first)/1000-coveredSeconds):null};
+}

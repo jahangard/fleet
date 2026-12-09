@@ -41,3 +41,6 @@ Open the RADPOO Integration Hub → API request/response monitor. This records a
 
 ## Bundled model asset
 `public/models/fleet/generic-terminal-tractor.glb` is an original, generic low-poly vehicle generated using `node scripts/generate-generic-tractor.mjs`. It is not a third-party branded vehicle or measured physical asset. Vehicle Inspector loads it via GLTFLoader with the existing procedural fallback. The compact fleet keeps GPU-instanced shared primitive geometry for efficiency. No external model requests or extra dependency are required. Real make/model assets, registration mappings and visual validation remain future work.
+
+## Historical comparison
+Optional live toolbar action compares up to five authorized vehicles from cached history only, on a single UTC timeline. Per-track lines break at invalid samples, excessive gaps and implausible jumps. Displays sample coverage, observed distance and classified interval durations; no inferred tasks or productivity ranking. Different cache windows and incomplete coverage are explicitly indicated. Fetch historical windows in the existing vehicle profiles first.

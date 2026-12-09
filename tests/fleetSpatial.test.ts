@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validPoint, localMeters, historySegments, sampleAt, aggregateCells, historyDensity, zoneCounts } from '../src/features/fleet-3d/spatial.ts';
+import { validPoint, localMeters, historySegments, sampleAt, aggregateCells, historyDensity, zoneCounts, summarizeHistory } from '../src/features/fleet-3d/spatial.ts';
 const p=(time:string,lat:number,lng:number,valid=true)=>({timestamp:time,latitude:lat,longitude:lng,speedKmh:10,coordinateUsable:valid});
 test('spatial points validate and local north maps to negative z',()=>{
   assert.equal(validPoint(null,53),false);assert.equal(validPoint(0,0),false);assert.equal(validPoint(91,53),false);
@@ -29,4 +29,17 @@ test('stationary history only uses bounded nearby stationary pairs',()=>{
 });
 test('zone count uses coordinates and does not trust stored sample count',()=>{
   assert.deepEqual(zoneCounts([{latitude:35,longitude:53},{latitude:36,longitude:54}],[{id:'test',geoBounds:[[34,52],[35.5,53.5]]}]),[{id:'test',count:1}]);
+});
+
+test('comparison summaries exclude gaps and classify ambiguous intervals separately',()=>{
+ const a={...p('2025-01-01 12:00:00',35,53),speedKmh:0};
+ const b={...a,timestamp:'2025-01-01 12:01:00'};
+ const c={...b,timestamp:'2025-01-01 12:02:00',speedKmh:10};
+ const d={...c,timestamp:'2025-01-01 12:10:00'};
+ const r=summarizeHistory([a,b,c,d]);
+ assert.equal(r.coveredSeconds,120);
+ assert.equal(r.stationarySeconds,60);
+ assert.equal(r.unknownSeconds,60);
+ assert.equal(r.gapSeconds,480);
+ assert.equal(r.validSamples,4);
 });

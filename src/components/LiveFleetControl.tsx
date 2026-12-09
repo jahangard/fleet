@@ -46,6 +46,7 @@ import {
 import { ShahidRajaee3DMap } from './ShahidRajaee3DMap';
 import { CompactFleetView } from '../features/fleet-3d/CompactFleetView';
 import { ControlRoom } from '../features/fleet-3d/ControlRoom';
+import { HistoryComparison } from '../features/fleet-3d/HistoryComparison';
 
 interface LiveFleetControlProps {
   subView: LiveSubView;
@@ -131,6 +132,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
   const [fleetPanelVisible, setFleetPanelVisible] = useState(true);
 
   const [controlRoomOpen,setControlRoomOpen]=useState(false);
+  const [comparisonOpen,setComparisonOpen]=useState(false);
   const [mapDimension, setMapDimension] = useState<MapDimensionMode>('3d');
   const [trackingScope, setTrackingScope] = useState<LiveTrackingScope>('all');
 
@@ -325,6 +327,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
     }
   };
 
+  if(comparisonOpen) return <HistoryComparison vehicles={vehicles} selectedId={selectedVehicle?.id} onClose={()=>setComparisonOpen(false)}/>;
   if(controlRoomOpen) return <ControlRoom vehicles={vehicles} alerts={alerts} state={radpooState} selectedVehicle={selectedVehicle} onSelect={onSelectVehicle} onClose={()=>setControlRoomOpen(false)} onRefresh={onRefresh}/>;
 
   return (
@@ -436,6 +439,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
             </div>
 
             <button type="button" onClick={()=>setControlRoomOpen(true)} className="h-[30px] px-widget rounded-sm border border-border-input bg-surface flex items-center gap-xs font-label text-label-md"><Maximize className="w-[14px] h-[14px]"/> اتاق فرمان</button>
+            <button type="button" onClick={()=>setComparisonOpen(true)} className="h-[30px] px-widget rounded-sm border border-border-input bg-surface flex items-center gap-xs font-label text-label-md">مقایسه تاریخی</button>
             {/* Live Tracking Scope: All Vehicles vs Follow Vehicle */}
             <div
               className="inline-flex rounded-sm border border-border-input overflow-hidden bg-surface-secondary"
