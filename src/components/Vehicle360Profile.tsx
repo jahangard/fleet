@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { VehicleHistoryRecords } from './VehicleHistoryRecords';
+import { VehicleInspector } from '../features/fleet-3d/VehicleInspector';
 import {
   AlertCircle,
   AlertTriangle,
@@ -54,6 +55,7 @@ interface Vehicle360ProfileProps {
 const TABS = [
   { id: 'overview', label: 'نمای کلی و سلامت برق' },
   { id: 'location', label: 'موقعیت و تاریخچه' },
+  { id: 'inspection3d', label: 'بازرسی سه‌بعدی' },
   { id: 'sensors', label: 'پارامترهای RADPOO' },
   { id: 'operations', label: 'عملکرد و مسافت' },
   { id: 'fuel', label: 'سوخت (غیرفعال)' },
@@ -527,6 +529,8 @@ export const Vehicle360Profile: React.FC<Vehicle360ProfileProps> = ({
         )}
 
         {activeTab === 'location' && <div className="px-widget pb-widget"><VehicleHistoryRecords key={vehicle.id} vehicleId={vehicle.id} /></div>}
+
+        {activeTab === 'inspection3d' && <VehicleInspector key={vehicle.id} vehicle={vehicle} />}
 
         {/* TAB 3: RADPOO PARAMETERS & UNSUPPORTED MATRIX */}
         {activeTab === 'sensors' && (

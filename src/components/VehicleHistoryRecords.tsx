@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { verifyRadpooHistory } from '../services/radpooApi';
+import { HistoryPlayback3D } from '../features/fleet-3d/HistoryPlayback3D';
 
 type Point = { timestamp: string | null; latitude: number | null; longitude: number | null; speedKmh: number | null; coordinateUsable: boolean };
 type History = { vehicleId: string; records: Point[]; start: string | null; end: string | null; retrievedAt: string | null; truncated: boolean };
@@ -15,6 +16,7 @@ export function VehicleHistoryRecords({ vehicleId }: { vehicleId: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [minutes, setMinutes] = useState(60);
+  const [playbackOpen,setPlaybackOpen]=useState(false);
   useEffect(() => {
     let active = true;
     readHistory(vehicleId).then(h => { if (active) setHistory(h); }).catch(e => { if (active) setMessage(e.message); });
@@ -45,6 +47,8 @@ export function VehicleHistoryRecords({ vehicleId }: { vehicleId: string }) {
     {message && <p role="status" className="text-label-sm">{message}</p>}
     {history?.retrievedAt && <p dir="ltr" className="font-code text-code-xs text-text-secondary">{history.start} — {history.end} (UTC requested)</p>}
     {!history?.records.length ? <p className="text-text-muted text-label-sm">هیچ رکورد تاریخی در حافظه فعلی وجود ندارد.</p> : <>
+      <button type="button" onClick={()=>setPlaybackOpen(v=>!v)} className="h-8 px-md border border-border-standard rounded-sm text-label-sm">{playbackOpen?'بستن بازپخش سه‌بعدی':'بازپخش سه‌بعدی مسیر'}</button>
+      {playbackOpen&&<HistoryPlayback3D records={history.records}/>}
       <p className="text-label-sm">{history.records.length} پیام در حافظه{history.truncated ? ' (محدود به ۵۰۰۰ پیام)' : ''}؛ نمایش ۱۰۰ پیام نخست</p>
       <div className="overflow-auto max-h-80"><table className="w-full text-label-sm">
         <thead className="sticky top-0 bg-surface-secondary"><tr><th className="p-xs text-right">زمان پیام</th><th>سرعت km/h</th><th>عرض</th><th>طول</th></tr></thead>
