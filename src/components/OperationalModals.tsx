@@ -17,8 +17,8 @@ export const MaintenanceModal: React.FC<MaintenanceModalProps> = ({
 }) => {
   const [title, setTitle] = useState(
     mode === 'breakdown'
-      ? 'بررسی افت فشار روغن موتور'
-      : 'سرویس دوره‌ای موتور و تعویض فیلتر روغن'
+      ? 'بررسی هشدار سلامت ردیاب یا وضعیت فنی خودرو'
+      : 'سرویس دوره‌ای و بازبینی نگهداری پیشگیرانه (PM)'
   );
   const [workshop, setWorkshop] = useState('تعمیرگاه مرکزی');
   const [priority, setPriority] = useState<'عادی' | 'فوری' | 'بحرانی'>(
@@ -269,21 +269,21 @@ export const HelpModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
       </div>
       <div className="p-md space-y-sm font-body text-body-md text-text-primary">
         <div className="p-sm bg-surface-secondary border border-border-divider rounded-sm">
-          <div className="font-headline text-headline-sm text-primary mb-xs">۱. داشبورد مدیریتی</div>
+          <div className="font-headline text-headline-sm text-primary mb-xs">۱. داشبورد مدیریتی و پایش RADPOO</div>
           <p className="text-text-secondary">
-            شاخص‌های کلیدی ۳۰۰ کشنده ترمینال، مقایسه عملکرد پیمانکاران، تراکم مناطق و موارد نیازمند توجه فوری مدیریت در این بخش نمایش داده می‌شود. از نوار فیلتر بالا برای بررسی شیفت‌ها و پیمانکاران استفاده کنید.
+            شاخص‌های کلیدی ناوگان بر اساس موجودی واقعی دریافتی از سرور RADPOO محاسبه می‌شوند. در بخش «اتصال و پایش RADPOO» می‌توانید همگام‌سازی دستی، کشف پارامترها، قواعد تایید و بارگذاری اسنپ‌شات JSON مجاز را مدیریت کنید.
           </p>
         </div>
         <div className="p-sm bg-surface-secondary border border-border-divider rounded-sm">
           <div className="font-headline text-headline-sm text-primary mb-xs">۲. مرکز کنترل زنده ناوگان</div>
           <p className="text-text-secondary">
-            موقعیت لحظه‌ای کشنده‌ها روی نقشه اختصاصی ترمینال، فیلتر بر اساس وضعیت حرکتی، مشاهده مسیر تردد، اندازه‌گیری فاصله روی نقشه و پنل تله‌متری زنده در این نما در دسترس است.
+            تنها خودروهای دارای مختصات معتبر روی نقشه دو‌بعدی و سه‌بعدی نمایش داده می‌شوند. وضعیت سلامت برق، باتری ردیاب، سیگنال GSM و دقت GNSS در پایین صفحه قابل مشاهده است.
           </p>
         </div>
         <div className="p-sm bg-surface-secondary border border-border-divider rounded-sm">
           <div className="font-headline text-headline-sm text-primary mb-xs">۳. پرونده جامع ۳۶۰ درجه خودرو</div>
           <p className="text-text-secondary">
-            با کلیک روی هر کشنده (مانند HOVA 5841) می‌توانید وضعیت سنسورهای موتور، نوار زمانی فعالیت، سوابق سوخت، هشدارها و ثبت سرویس یا خرابی را مدیریت کنید.
+            با کلیک روی هر خودرو می‌توانید وضعیت سلامت برق و ردیاب، پارامترهای کشف‌شده، رویدادهای ایمنی/امنیتی تاییدشده، نگهداری پیشگیرانه (PM) و تخصیص راننده را مدیریت کنید.
           </p>
         </div>
         <div className="flex justify-end pt-xs">

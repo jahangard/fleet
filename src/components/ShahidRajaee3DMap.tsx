@@ -25,7 +25,7 @@ import { ShahidRajaeeMapHandle } from './ShahidRajaee2DMap';
 
 interface ShahidRajaee3DMapProps {
   vehicles: Vehicle[];
-  selectedVehicle: Vehicle;
+  selectedVehicle?: Vehicle;
   trackingScope: LiveTrackingScope;
   showZones: boolean;
   showTraffic: boolean;
@@ -188,7 +188,7 @@ function createWheelAssembly(
   return wheel;
 }
 
-function createTractorRig(vehicle: Vehicle): TractorRig {
+function createTractorRig(vehicle: Vehicle & { lat: number; lng: number }): TractorRig {
   const group = new THREE.Group();
   group.name = `vehicle:${vehicle.id}`;
   group.userData.vehicleId = vehicle.id;
@@ -925,8 +925,9 @@ export const ShahidRajaee3DMap = forwardRef<
   const [contextLost, setContextLost] = useState(false);
 
   // Mutable live state refs so React updates never rebuild the WebGL scene
+  const selectedId = selectedVehicle?.id ?? '';
   const vehiclesRef = useRef(vehicles);
-  const selectedIdRef = useRef(selectedVehicle.id);
+  const selectedIdRef = useRef(selectedId);
   const trackingScopeRef = useRef(trackingScope);
   const measureModeRef = useRef(measureMode);
   const routeKeyRef = useRef('');
@@ -934,7 +935,7 @@ export const ShahidRajaee3DMap = forwardRef<
   const onMeasuredMetersRef = useRef(onMeasuredMetersChange);
 
   vehiclesRef.current = vehicles;
-  selectedIdRef.current = selectedVehicle.id;
+  selectedIdRef.current = selectedId;
   trackingScopeRef.current = trackingScope;
   measureModeRef.current = measureMode;
   onSelectVehicleRef.current = onSelectVehicle;
@@ -1871,7 +1872,15 @@ export const ShahidRajaee3DMap = forwardRef<
     const labelContainer = labelContainerRef.current;
     if (!ctx || !labelContainer) return;
 
-    const activeIds = new Set(vehicles.map((v) => v.id));
+    const locatedVehicles = vehicles.filter(
+      (v): v is Vehicle & { lat: number; lng: number } =>
+        v.lat !== null &&
+        v.lng !== null &&
+        Number.isFinite(v.lat) &&
+        Number.isFinite(v.lng) &&
+        (!v.radpoo || v.radpoo.locValid)
+    );
+    const activeIds = new Set(locatedVehicles.map((v) => v.id));
 
     // Remove hidden/filtered vehicles
     ctx.rigs.forEach((rig, id) => {
@@ -1888,8 +1897,8 @@ export const ShahidRajaee3DMap = forwardRef<
 
     const now = performance.now();
 
-    vehicles.forEach((v) => {
-      const isSelected = v.id === selectedVehicle.id;
+    locatedVehicles.forEach((v) => {
+      const isSelected = v.id === selectedId;
       let rig = ctx.rigs.get(v.id);
       if (!rig) {
         rig = createTractorRig(v);
@@ -1978,21 +1987,40 @@ export const ShahidRajaee3DMap = forwardRef<
 
         const lbl = ctx.labelsMap.get(v.id);
         if (lbl) {
-          lbl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:3px;font-family:'Fira Sans',Vazirmatn,sans-serif;font-size:10px;line-height:14px;white-space:nowrap;color:#FFFFFF;background:${
+          lbl.replaceChildren();
+          const pill = document.createElement('span');
+          pill.style.cssText = `display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:3px;font-family:'Fira Sans',Vazirmatn,sans-serif;font-size:10px;line-height:14px;white-space:nowrap;color:#FFFFFF;background:${
             isSelected ? '#192B3A' : 'rgba(25,43,58,0.9)'
-          };border:1.5px solid ${borderCol};box-shadow:0 2px 6px rgba(0,0,0,0.32);"><span>${v.code}</span><span style="opacity:0.75;font-size:9px;">(${typeLabel})</span>${
-            v.status === 'moving'
-              ? `<span style="color:#86EFAC;">${v.speedKmh} km/h</span>`
-              : alarmTag
-              ? `<span style="color:${
-                  v.liveAlarmType === 'road_stop_5m' ? '#FDE047' : '#FCA5A5'
-                };font-weight:600;">${alarmTag}</span>`
-              : ''
-          }</span>`;
+          };border:1.5px solid ${borderCol};box-shadow:0 2px 6px rgba(0,0,0,0.32);`;
+
+          const codeSpan = document.createElement('span');
+          codeSpan.textContent = v.code;
+          pill.appendChild(codeSpan);
+
+          const typeSpan = document.createElement('span');
+          typeSpan.style.cssText = 'opacity:0.75;font-size:9px;';
+          typeSpan.textContent = `(${typeLabel})`;
+          pill.appendChild(typeSpan);
+
+          if (v.status === 'moving') {
+            const spdSpan = document.createElement('span');
+            spdSpan.style.color = '#86EFAC';
+            spdSpan.textContent = `${v.speedKmh} km/h`;
+            pill.appendChild(spdSpan);
+          } else if (alarmTag) {
+            const alarmSpan = document.createElement('span');
+            alarmSpan.style.cssText = `color:${
+              v.liveAlarmType === 'road_stop_5m' ? '#FDE047' : '#FCA5A5'
+            };font-weight:600;`;
+            alarmSpan.textContent = alarmTag;
+            pill.appendChild(alarmSpan);
+          }
+
+          lbl.appendChild(pill);
         }
       }
     });
-  }, [vehicles, selectedVehicle.id]);
+  }, [vehicles, selectedId]);
 
   // 3. Sync Camera mode transitions cleanly
   useEffect(() => {
@@ -2023,7 +2051,7 @@ export const ShahidRajaee3DMap = forwardRef<
   useEffect(() => {
     const ctx = sceneRefs.current;
     if (!ctx) return;
-    const nextSig = `${showRoute}|${selectedVehicle.id}|${vehicles
+    const nextSig = `${showRoute}|${selectedId}|${vehicles
       .map((v) => `${v.id}:${v.status}`)
       .join(',')}`;
     if (routeKeyRef.current === nextSig) return;

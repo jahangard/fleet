@@ -7,6 +7,7 @@ import {
   ChevronUp,
   ClipboardList,
   Crosshair,
+  FileSpreadsheet,
   Fuel,
   Gauge,
   Handshake,
@@ -16,6 +17,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Route,
+  Server,
   Settings,
   ShieldCheck,
   TrendingUp,
@@ -29,7 +31,7 @@ interface AppSidebarProps {
   executiveSubView: ExecutiveSubView;
   liveSubView: LiveSubView;
   activeNavId: string;
-  selectedVehicleCode: string;
+  selectedVehicleCode?: string;
   onNavigate: (
     screen: ScreenId,
     options?: {
@@ -313,9 +315,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
         {renderNavButton(
           'mod:reports',
-          'گزارش‌ها و تحلیل‌ها',
-          BarChart3,
-          () => onNavigate('executive', { execSub: 'productivity', navId: 'mod:reports' })
+          'گزارش تردد و خروجی اکسل',
+          FileSpreadsheet,
+          () => onNavigate('reports', { navId: 'mod:reports' }),
+          currentScreen === 'reports'
         )}
         {renderNavButton(
           'mod:bi',
@@ -369,7 +372,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               {[
                 {
                   navKey: 'fleet:vehicles',
-                  label: `پرونده خودرو (${selectedVehicleCode})`,
+                  label: selectedVehicleCode
+                    ? `پرونده خودرو (${selectedVehicleCode})`
+                    : 'پرونده خودرو',
                   onClick: () =>
                     onNavigate('vehicle360', {
                       vehicleTab: 'overview',
@@ -468,10 +473,17 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         {renderSectionLabel('سامانه')}
 
         {renderNavButton(
+          'mod:radpoo',
+          'اتصال و پایش RADPOO',
+          Server,
+          () => onNavigate('radpoo', { navId: 'mod:radpoo' }),
+          currentScreen === 'radpoo'
+        )}
+        {renderNavButton(
           'mod:settings',
-          'تنظیمات',
+          'تنظیمات و کالیبراسیون',
           Settings,
-          () => onNavigate('live', { liveSub: 'sensors', navId: 'mod:settings' })
+          () => onNavigate('radpoo', { navId: 'mod:settings' })
         )}
         {renderNavButton(
           'mod:about',

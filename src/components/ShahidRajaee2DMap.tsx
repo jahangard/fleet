@@ -22,7 +22,7 @@ export interface ShahidRajaeeMapHandle {
 
 interface ShahidRajaee2DMapProps {
   vehicles: Vehicle[];
-  selectedVehicle: Vehicle;
+  selectedVehicle?: Vehicle;
   trackingScope: LiveTrackingScope;
   showZones: boolean;
   showTraffic: boolean;
@@ -31,6 +31,15 @@ interface ShahidRajaee2DMapProps {
   measureMode: boolean;
   onSelectVehicle: (vehicleId: string) => void;
   onMeasuredMetersChange: (meters: number | null) => void;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 type BasemapStyle = 'blueprint' | 'osm' | 'satellite';
@@ -101,16 +110,18 @@ function buildVehicleMarkerHtml(
 
   const showTag =
     isSelected || hasAlarm || (showAllLabels && (v.status === 'moving' || v.vehicleType === 'sedan'));
+  const safeCode = escapeHtml(v.code);
+  const safeAlarmTag = escapeHtml(alarmTag);
   const badgeText = showTag
     ? `<div style="margin-top:3px;padding:1.5px 6px;border-radius:3px;background:${
         isSelected ? '#192B3A' : 'rgba(25,43,58,0.92)'
       };color:#FFFFFF;font-family:'Fira Sans',Vazirmatn,sans-serif;font-size:10px;line-height:13px;white-space:nowrap;border:1.5px solid ${
         hasAlarm ? alarmColor : isSelected ? '#7297B4' : 'rgba(255,255,255,0.24)'
-      };box-shadow:0 2px 5px rgba(0,0,0,0.3);direction:ltr;display:inline-flex;align-items:center;gap:4px;"><span>${v.code}</span>${
+      };box-shadow:0 2px 5px rgba(0,0,0,0.3);direction:ltr;display:inline-flex;align-items:center;gap:4px;"><span>${safeCode}</span>${
         v.status === 'moving'
           ? `<span data-veh-speed="1" style="color:#86EFAC;font-weight:500;">• ${v.speedKmh} km/h</span>`
-          : alarmTag
-          ? `<span style="color:${isYellowAlarm ? '#FDE047' : '#FCA5A5'};font-weight:600;direction:rtl;">• ${alarmTag}</span>`
+          : safeAlarmTag
+          ? `<span style="color:${isYellowAlarm ? '#FDE047' : '#FCA5A5'};font-weight:600;direction:rtl;">• ${safeAlarmTag}</span>`
           : ''
       }</div>`
     : '';
@@ -217,16 +228,17 @@ export const ShahidRajaee2DMap = forwardRef<
   const measurePointsRef = useRef<L.LatLng[]>([]);
   const measureModeRef = useRef(measureMode);
   const trackingScopeRef = useRef<LiveTrackingScope>(trackingScope);
-  const selectedIdRef = useRef<string>(selectedVehicle.id);
+  const selectedId = selectedVehicle?.id ?? '';
+  const selectedIdRef = useRef<string>(selectedId);
   const followTweenUntilRef = useRef<number>(0);
   const onSelectVehicleRef = useRef(onSelectVehicle);
   const onMeasuredMetersRef = useRef(onMeasuredMetersChange);
   const prevTrackingScopeRef = useRef<LiveTrackingScope>(trackingScope);
-  const prevSelectedIdRef = useRef<string>(selectedVehicle.id);
+  const prevSelectedIdRef = useRef<string>(selectedId);
 
   measureModeRef.current = measureMode;
   trackingScopeRef.current = trackingScope;
-  selectedIdRef.current = selectedVehicle.id;
+  selectedIdRef.current = selectedId;
   onSelectVehicleRef.current = onSelectVehicle;
   onMeasuredMetersRef.current = onMeasuredMetersChange;
 
@@ -841,7 +853,7 @@ export const ShahidRajaee2DMap = forwardRef<
   useEffect(() => {
     const routeLayer = routeLayerRef.current;
     if (!routeLayer) return;
-    const nextSig = `${showRoute}|${selectedVehicle.id}|${vehicles
+    const nextSig = `${showRoute}|${selectedId}|${vehicles
       .map((v) => `${v.id}:${v.status}`)
       .join(',')}`;
     if (routeKeyRef.current === nextSig) return;
@@ -852,7 +864,7 @@ export const ShahidRajaee2DMap = forwardRef<
 
     vehicles.forEach((v) => {
       if (v.geoRoute.length < 2) return;
-      const isSel = selectedVehicle && v.id === selectedVehicle.id;
+      const isSel = selectedVehicle ? v.id === selectedVehicle.id : false;
       if (isSel) {
         L.polyline(v.geoRoute, {
           color: '#326A8C',
@@ -871,7 +883,7 @@ export const ShahidRajaee2DMap = forwardRef<
         }).addTo(routeLayer);
       }
     });
-  }, [showRoute, selectedVehicle, vehicles]);
+  }, [showRoute, selectedId, selectedVehicle, vehicles]);
 
   // 7. Sync Live Vehicle Targets + Non-resetting Wave Ring Markers (60 FPS loop moves them smoothly)
   useEffect(() => {
@@ -880,7 +892,15 @@ export const ShahidRajaee2DMap = forwardRef<
     if (!layer || !wavesLayer) return;
 
     const now = performance.now();
-    const activeIds = new Set(vehicles.map((v) => v.id));
+    const locatedVehicles = vehicles.filter(
+      (v): v is Vehicle & { lat: number; lng: number } =>
+        v.lat !== null &&
+        v.lng !== null &&
+        Number.isFinite(v.lat) &&
+        Number.isFinite(v.lng) &&
+        (!v.radpoo || v.radpoo.locValid)
+    );
+    const activeIds = new Set(locatedVehicles.map((v) => v.id));
     const showAllLabels = trackingScope === 'all';
 
     // Remove filtered-out markers
@@ -900,8 +920,8 @@ export const ShahidRajaee2DMap = forwardRef<
       }
     });
 
-    vehicles.forEach((v) => {
-      const isSelected = v.id === selectedVehicle.id;
+    locatedVehicles.forEach((v) => {
+      const isSelected = v.id === selectedId;
       const { hasAlarm, alarmColor } = getVehicleAlarmInfo(v);
 
       // Update 60fps glide target from current on-screen interpolated position
@@ -1022,7 +1042,7 @@ export const ShahidRajaee2DMap = forwardRef<
         markerKeyMapRef.current.set(v.id, visualKey);
       }
     });
-  }, [vehicles, selectedVehicle.id, trackingScope]);
+  }, [vehicles, selectedId, trackingScope]);
 
   // 8. Smooth Camera Transition Only on Scope / Selected Vehicle Switch (continuous tracking runs in RAF loop)
   useEffect(() => {
@@ -1030,9 +1050,15 @@ export const ShahidRajaee2DMap = forwardRef<
     if (!map) return;
 
     const scopeChanged = prevTrackingScopeRef.current !== trackingScope;
-    const selectedChanged = prevSelectedIdRef.current !== selectedVehicle.id;
+    const selectedChanged = prevSelectedIdRef.current !== selectedId;
 
-    if (trackingScope === 'follow' && (scopeChanged || selectedChanged)) {
+    if (
+      trackingScope === 'follow' &&
+      selectedVehicle &&
+      selectedVehicle.lat !== null &&
+      selectedVehicle.lng !== null &&
+      (scopeChanged || selectedChanged)
+    ) {
       const targetZoom = Math.max(map.getZoom(), 16);
       followTweenUntilRef.current = performance.now() + 560;
       map.setView([selectedVehicle.lat, selectedVehicle.lng], targetZoom, {
@@ -1045,8 +1071,8 @@ export const ShahidRajaee2DMap = forwardRef<
     }
 
     prevTrackingScopeRef.current = trackingScope;
-    prevSelectedIdRef.current = selectedVehicle.id;
-  }, [trackingScope, selectedVehicle.id, selectedVehicle.lat, selectedVehicle.lng]);
+    prevSelectedIdRef.current = selectedId;
+  }, [trackingScope, selectedId, selectedVehicle]);
 
   return (
     <div className="relative w-full h-full min-h-[380px] select-none">

@@ -2,22 +2,25 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  AlertTriangle,
+  BatteryCharging,
   Check,
   Download,
-  Fuel,
   Gauge,
   Layers,
   Pause,
   Play,
+  Radio,
   SlidersHorizontal,
   Truck,
+  Zap,
 } from 'lucide-react';
 import {
-  CONTRACTOR_GROUPS,
   exportRowsToCsv,
   toPersianDigits,
 } from '../data/fleetData';
 import { ScreenId, Vehicle, VehicleStatus } from '../types/fleet';
+import type { SanitizedRadpooStatePayload } from '../types/radpoo';
 
 interface TelemetryGaugesDashboardProps {
   vehicles: Vehicle[];
@@ -31,6 +34,7 @@ interface TelemetryGaugesDashboardProps {
   ) => void;
   onNotify: (msg: string) => void;
   lastRefreshTime: string;
+  radpooState?: SanitizedRadpooStatePayload | null;
 }
 
 type ScopeMode = 'single' | 'group' | 'custom';
@@ -38,14 +42,14 @@ type ScopeMode = 'single' | 'group' | 'custom';
 interface TelemetrySample {
   time: string;
   avgSpeed: number;
-  avgRpm: number;
-  avgFuelPct: number;
-  avgCoolant: number;
+  avgExtVolt: number;
+  avgTrackerBat: number;
+  avgGsm: number;
 }
 
 interface RadialGaugeProps {
   title: string;
-  value: number;
+  value: number | null;
   max: number;
   min?: number;
   unit: string;
@@ -97,25 +101,27 @@ const RadialGauge: React.FC<RadialGaugeProps> = ({
   const startAngle = -125;
   const totalSweep = 250;
 
-  const clamped = Math.min(max, Math.max(min, value));
-  const ratio = max > min ? (clamped - min) / (max - min) : 0;
+  const hasValue = value !== null && Number.isFinite(value);
+  const clamped = hasValue ? Math.min(max, Math.max(min, value)) : min;
+  const ratio = hasValue && max > min ? (clamped - min) / (max - min) : 0;
   const needleAngle = startAngle + ratio * totalSweep;
 
-  const statusTextClass =
-    statusTone === 'critical'
-      ? 'text-critical'
-      : statusTone === 'warning'
-      ? 'text-warning'
-      : 'text-success';
+  const statusTextClass = !hasValue
+    ? 'text-text-muted'
+    : statusTone === 'critical'
+    ? 'text-critical'
+    : statusTone === 'warning'
+    ? 'text-warning'
+    : 'text-success';
 
-  const activeColor =
-    statusTone === 'critical'
-      ? '#C62828'
-      : statusTone === 'warning'
-      ? '#B7791F'
-      : '#326A8C';
+  const activeColor = !hasValue
+    ? '#9AA5B1'
+    : statusTone === 'critical'
+    ? '#C62828'
+    : statusTone === 'warning'
+    ? '#B7791F'
+    : '#326A8C';
 
-  // Build 11 tick marks along the 250deg arc
   const ticks = Array.from({ length: 11 }, (_, idx) => {
     const tRatio = idx / 10;
     const ang = startAngle + tRatio * totalSweep;
@@ -130,7 +136,7 @@ const RadialGauge: React.FC<RadialGaugeProps> = ({
       <div className="w-full flex items-center justify-between mb-xs">
         <h3 className="font-headline text-headline-sm text-text-primary">{title}</h3>
         <span className={`font-label text-label-sm font-medium ${statusTextClass}`}>
-          {statusLabel}
+          {hasValue ? statusLabel : 'ناموجود'}
         </span>
       </div>
 
@@ -140,7 +146,6 @@ const RadialGauge: React.FC<RadialGaugeProps> = ({
         role="img"
         aria-label={`${title}: ${formattedValue} ${unit}`}
       >
-        {/* Base Track Arc */}
         <path
           d={describeArc(cx, cy, radius, startAngle, startAngle + totalSweep)}
           fill="none"
@@ -149,12 +154,11 @@ const RadialGauge: React.FC<RadialGaugeProps> = ({
           strokeLinecap="round"
         />
 
-        {/* Calibrated Zone Thresholds (subtle outer guide arcs) */}
         {zones.map((z, idx) => {
           const zStart =
-            startAngle + (Math.max(0, (z.from - min) / (max - min))) * totalSweep;
+            startAngle + Math.max(0, (z.from - min) / (max - min)) * totalSweep;
           const zEnd =
-            startAngle + (Math.min(1, (z.to - min) / (max - min))) * totalSweep;
+            startAngle + Math.min(1, (z.to - min) / (max - min)) * totalSweep;
           if (zEnd <= zStart) return null;
           return (
             <path
@@ -169,8 +173,7 @@ const RadialGauge: React.FC<RadialGaugeProps> = ({
           );
         })}
 
-        {/* Active Value Arc */}
-        {ratio > 0.005 && (
+        {hasValue && ratio > 0.005 && (
           <path
             d={describeArc(cx, cy, radius, startAngle, needleAngle)}
             fill="none"
@@ -180,7 +183,6 @@ const RadialGauge: React.FC<RadialGaugeProps> = ({
           />
         )}
 
-        {/* Scale Ticks */}
         {ticks.map((t, i) => (
           <line
             key={i}
@@ -193,29 +195,13 @@ const RadialGauge: React.FC<RadialGaugeProps> = ({
           />
         ))}
 
-        {/* Min / Max Scale Labels */}
-        <text
-          x="36"
-          y="142"
-          textAnchor="middle"
-          fill="#8B95A1"
-          fontFamily="Fira Sans"
-          fontSize="9"
-        >
+        <text x="36" y="142" textAnchor="middle" fill="#8B95A1" fontFamily="Fira Sans" fontSize="9">
           {min}
         </text>
-        <text
-          x="164"
-          y="142"
-          textAnchor="middle"
-          fill="#8B95A1"
-          fontFamily="Fira Sans"
-          fontSize="9"
-        >
+        <text x="164" y="142" textAnchor="middle" fill="#8B95A1" fontFamily="Fira Sans" fontSize="9">
           {max}
         </text>
 
-        {/* Precision Rotating Needle */}
         <g
           style={{
             transform: `rotate(${needleAngle}deg)`,
@@ -225,45 +211,44 @@ const RadialGauge: React.FC<RadialGaugeProps> = ({
         >
           <polygon
             points={`${cx - 2.6},${cy + 8} ${cx + 2.6},${cy + 8} ${cx},${cy - radius + 16}`}
-            fill="#192B3A"
+            fill={hasValue ? '#192B3A' : '#9AA5B1'}
           />
           <circle cx={cx} cy={cy} r="6.5" fill="#24384B" stroke="#FFFFFF" strokeWidth="2" />
         </g>
 
-        {/* Centered Tabular Value Readout */}
         <text
           x={cx}
           y={cy + 34}
           textAnchor="middle"
           fill="#263442"
           fontFamily="Fira Sans"
-          fontSize="21"
+          fontSize="20"
           fontWeight="700"
           className="tabular-nums"
         >
           {formattedValue}
         </text>
-        <text
-          x={cx}
-          y={cy + 49}
-          textAnchor="middle"
-          fill="#556270"
-          fontFamily="Fira Sans"
-          fontSize="10"
-        >
+        <text x={cx} y={cy + 49} textAnchor="middle" fill="#556270" fontFamily="Fira Sans" fontSize="10">
           {unit}
         </text>
       </svg>
 
       <div className="w-full pt-xs border-t border-border-divider flex items-center justify-between text-label-sm text-text-secondary">
-        <span>{subtitle}</span>
-        <span dir="ltr" className="font-code text-code-xs tabular-nums">
+        <span className="truncate">{subtitle}</span>
+        <span dir="ltr" className="font-code text-code-xs tabular-nums shrink-0">
           {formattedValue} {unit}
         </span>
       </div>
     </article>
   );
 };
+
+function avgNullable(nums: Array<number | null | undefined>): number | null {
+  const valid = nums.filter((n): n is number => typeof n === 'number' && Number.isFinite(n));
+  if (valid.length === 0) return null;
+  const sum = valid.reduce((a, b) => a + b, 0);
+  return Math.round((sum / valid.length) * 10) / 10;
+}
 
 export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> = ({
   vehicles,
@@ -274,22 +259,21 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
   onNavigate,
   onNotify,
   lastRefreshTime,
+  radpooState,
 }) => {
   const [scopeMode, setScopeMode] = useState<ScopeMode>('group');
   const [selectedGroupId, setSelectedGroupId] = useState<string>('all');
-  const [customVehicleIds, setCustomVehicleIds] = useState<string[]>([
-    'HOVA 5841',
-    'HOVA 7529',
-    'SHACMAN 5393',
-    'OWNED 104',
-  ]);
-  const [chartMetric, setChartMetric] = useState<'speed' | 'fuel' | 'containers'>(
-    'speed'
-  );
+  const [customVehicleIds, setCustomVehicleIds] = useState<string[]>([]);
+  const [chartMetric, setChartMetric] = useState<'speed' | 'battery' | 'gsm'>('speed');
   const [historyBuffer, setHistoryBuffer] = useState<TelemetrySample[]>([]);
   const [hoveredSampleIdx, setHoveredSampleIdx] = useState<number | null>(null);
 
-  // Determine active vehicles matching the chosen mode (single / group / custom)
+  useEffect(() => {
+    if (vehicles.length > 0 && customVehicleIds.length === 0) {
+      setCustomVehicleIds(vehicles.slice(0, 4).map((v) => v.id));
+    }
+  }, [vehicles, customVehicleIds.length]);
+
   const activeVehicles = useMemo(() => {
     if (scopeMode === 'single') {
       const found = vehicles.find((v) => v.id === selectedVehicleId) ?? vehicles[0];
@@ -299,12 +283,13 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
       if (selectedGroupId === 'all') return vehicles;
       return vehicles.filter((v) => v.contractorId === selectedGroupId);
     }
-    // custom combination
     const idSet = new Set(customVehicleIds);
     return vehicles.filter((v) => idSet.has(v.id));
   }, [scopeMode, vehicles, selectedVehicleId, selectedGroupId, customVehicleIds]);
 
-  // Compute live aggregate KPIs / gauge inputs for the active selection
+  const voltageScaled = Boolean(radpooState?.verificationConfig.applyTeltonikaVoltageScale);
+  const pdopScaled = Boolean(radpooState?.verificationConfig.applyTeltonikaPdopScale);
+
   const aggregates = useMemo(() => {
     const count = activeVehicles.length;
     if (count === 0) {
@@ -312,110 +297,65 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
         count: 0,
         movingCount: 0,
         alertCount: 0,
-        avgSpeed: 0,
-        avgRpm: 0,
-        avgFuelPct: 0,
-        totalFuelLiters: 0,
-        avgCoolant: 0,
-        avgOilBar: 0,
-        avgVoltage: 0,
-        totalContainers: 0,
+        avgSpeed: null as number | null,
+        avgExtVoltage: null as number | null,
+        avgTrackerBatPct: null as number | null,
+        avgGsmSignal: null as number | null,
+        avgPdop: null as number | null,
+        ignitionOnCount: 0,
       };
     }
 
     const movingCount = activeVehicles.filter((v) => v.status === 'moving').length;
-    const alertCount = activeVehicles.filter((v) => v.hasCriticalAlert).length;
-
-    const sumSpeed = activeVehicles.reduce((acc, v) => acc + v.speedKmh, 0);
-    const sumRpm = activeVehicles.reduce((acc, v) => acc + v.telemetry.rpm, 0);
-    const sumFuelPct = activeVehicles.reduce(
-      (acc, v) =>
-        acc +
-        (v.telemetry.fuelLevelLiters / Math.max(1, v.telemetry.fuelCapacityLiters)) *
-          100,
-      0
+    const alertCount = activeVehicles.filter((v) => v.hasCriticalAlert || v.alertCount > 0).length;
+    const avgSpeed = avgNullable(activeVehicles.map((v) => v.speedKmh));
+    const avgExtVoltage = avgNullable(
+      activeVehicles.map((v) => v.radpoo?.electrical.externalVoltage.value ?? v.telemetry.alternatorVoltage)
     );
-    const totalFuelLiters = activeVehicles.reduce(
-      (acc, v) => acc + v.telemetry.fuelLevelLiters,
-      0
+    const avgTrackerBatPct = avgNullable(
+      activeVehicles.map((v) => v.radpoo?.electrical.trackerBatteryPct.value ?? null)
     );
-    const sumCoolant = activeVehicles.reduce(
-      (acc, v) => acc + v.telemetry.coolantTempC,
-      0
+    const avgGsmSignal = avgNullable(
+      activeVehicles.map((v) => v.radpoo?.electrical.gsmSignal.value ?? v.telemetry.signalStrengthPct)
     );
-    const sumOil = activeVehicles.reduce(
-      (acc, v) => acc + v.telemetry.oilPressureBar,
-      0
+    const avgPdop = avgNullable(
+      activeVehicles.map((v) => v.radpoo?.electrical.pdop.value ?? null)
     );
-    const sumVolt = activeVehicles.reduce(
-      (acc, v) => acc + v.telemetry.alternatorVoltage,
-      0
-    );
-    const totalContainers = activeVehicles.reduce(
-      (acc, v) => acc + v.containersMovedToday,
-      0
-    );
+    const ignitionOnCount = activeVehicles.filter(
+      (v) => (v.radpoo?.electrical.ignition.value ?? (v.engineOn ? 1 : 0)) === 1
+    ).length;
 
     return {
       count,
       movingCount,
       alertCount,
-      avgSpeed: Math.round((sumSpeed / count) * 10) / 10,
-      avgRpm: Math.round(sumRpm / count),
-      avgFuelPct: Math.round(sumFuelPct / count),
-      totalFuelLiters: Math.round(totalFuelLiters),
-      avgCoolant: Math.round(sumCoolant / count),
-      avgOilBar: Math.round((sumOil / count) * 10) / 10,
-      avgVoltage: Math.round((sumVolt / count) * 10) / 10,
-      totalContainers,
+      avgSpeed,
+      avgExtVoltage,
+      avgTrackerBatPct,
+      avgGsmSignal,
+      avgPdop,
+      ignitionOnCount,
     };
   }, [activeVehicles]);
 
-  // Seed / reset rolling history buffer smoothly when scope selection changes
   useEffect(() => {
     if (aggregates.count === 0) {
       setHistoryBuffer([]);
       return;
     }
-    const baseTime = lastRefreshTime.split(' ')[1] || '14:30:12';
-    const seed: TelemetrySample[] = Array.from({ length: 12 }, (_, idx) => {
-      const wave = Math.sin(idx * 0.75);
-      return {
-        time: idx === 11 ? baseTime : `-${(11 - idx) * 2}s`,
-        avgSpeed: Math.max(0, Math.round((aggregates.avgSpeed + wave * 1.8) * 10) / 10),
-        avgRpm: Math.max(0, Math.round(aggregates.avgRpm + wave * 75)),
-        avgFuelPct: aggregates.avgFuelPct,
-        avgCoolant: aggregates.avgCoolant,
-      };
-    });
-    setHistoryBuffer(seed);
-  }, [scopeMode, selectedVehicleId, selectedGroupId, customVehicleIds.length]);
-
-  // Append real-time samples on each telemetry tick
-  useEffect(() => {
-    if (aggregates.count === 0) return;
-    const tStr = lastRefreshTime.split(' ')[1] || '14:30:12';
+    const tStr = lastRefreshTime.split(' ')[1] || lastRefreshTime;
+    const next: TelemetrySample = {
+      time: tStr,
+      avgSpeed: aggregates.avgSpeed ?? 0,
+      avgExtVolt: aggregates.avgExtVoltage ?? 0,
+      avgTrackerBat: aggregates.avgTrackerBatPct ?? 0,
+      avgGsm: aggregates.avgGsmSignal ?? 0,
+    };
     setHistoryBuffer((prev) => {
-      const next: TelemetrySample = {
-        time: tStr,
-        avgSpeed: aggregates.avgSpeed,
-        avgRpm: aggregates.avgRpm,
-        avgFuelPct: aggregates.avgFuelPct,
-        avgCoolant: aggregates.avgCoolant,
-      };
-      if (prev.length > 0 && prev[prev.length - 1].time === tStr) {
-        return prev;
-      }
+      if (prev.length > 0 && prev[prev.length - 1].time === tStr) return prev;
       return [...prev.slice(-15), next];
     });
-  }, [
-    lastRefreshTime,
-    aggregates.count,
-    aggregates.avgSpeed,
-    aggregates.avgRpm,
-    aggregates.avgFuelPct,
-    aggregates.avgCoolant,
-  ]);
+  }, [lastRefreshTime, aggregates]);
 
   const toggleCustomVehicle = (id: string) => {
     setCustomVehicleIds((prev) =>
@@ -423,15 +363,11 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
     );
   };
 
-  const applyCustomPreset = (
-    preset: 'moving' | 'critical' | 'all' | 'clear'
-  ) => {
+  const applyCustomPreset = (preset: 'moving' | 'critical' | 'all' | 'clear') => {
     if (preset === 'clear') setCustomVehicleIds([]);
     else if (preset === 'all') setCustomVehicleIds(vehicles.map((v) => v.id));
     else if (preset === 'moving')
-      setCustomVehicleIds(
-        vehicles.filter((v) => v.status === 'moving').map((v) => v.id)
-      );
+      setCustomVehicleIds(vehicles.filter((v) => v.status === 'moving').map((v) => v.id));
     else if (preset === 'critical')
       setCustomVehicleIds(
         vehicles.filter((v) => v.hasCriticalAlert || v.alertCount > 0).map((v) => v.id)
@@ -445,9 +381,9 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
       case 'stopped':
         return 'متوقف';
       case 'idling':
-        return 'درجا';
+        return 'سوئیچ باز / درجا';
       case 'offline':
-        return 'آفلاین';
+        return 'آفلاین / قطعی ارتباط';
       default:
         return 'نامشخص';
     }
@@ -455,86 +391,70 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
 
   const scopeTitle = useMemo(() => {
     if (scopeMode === 'single' && activeVehicles[0]) {
-      return `تله‌متری زنده کشنده ${activeVehicles[0].code}`;
+      return `سلامت برق، ردیاب و سرعت: ${activeVehicles[0].code}`;
     }
     if (scopeMode === 'group') {
-      const grp = CONTRACTOR_GROUPS.find((g) => g.id === selectedGroupId);
-      return grp
-        ? `نمای تجمیعی گروه ${grp.name}`
-        : 'نمای تجمیعی کل ناوگان اسکله شهید رجایی';
+      return `نمای تجمیعی سلامت برق و ردیاب ناوگان (${toPersianDigits(activeVehicles.length)} دستگاه)`;
     }
-    return `نمای ترکیبی سفارشی (${toPersianDigits(activeVehicles.length)} کشنده منتخب)`;
-  }, [scopeMode, activeVehicles, selectedGroupId]);
+    return `نمای ترکیبی سفارشی (${toPersianDigits(activeVehicles.length)} خودرو)`;
+  }, [scopeMode, activeVehicles]);
 
   const handleExportTelemetryCsv = () => {
     const headers = [
-      'کد کشنده',
-      'پیمانکار',
-      'راننده',
+      'کد خودرو',
+      'IMEI ماسک‌شده',
+      'سخت‌افزار (device)',
       'وضعیت',
       'سرعت (km/h)',
-      'دور موتور (RPM)',
-      'فشار روغن (bar)',
-      'دمای آب (°C)',
-      'سوخت (L)',
-      'کانتینر امروز',
+      'ولتاژ خارجی (io66)',
+      'شارژ باتری ردیاب % (io113)',
+      'سیگنال GSM (io21)',
+      'PDOP (io181)',
+      'سوئیچ (io239)',
+      'زمان ردیاب (dt_tracker)',
     ];
     const rows = activeVehicles.map((v) => [
       v.code,
-      v.contractorName,
-      v.driverName,
+      v.radpoo?.maskedImei ?? v.trackerId,
+      v.radpoo?.hardwareDevice ?? 'نامشخص',
       getStatusText(v.status),
       v.speedKmh,
-      v.telemetry.rpm,
-      v.telemetry.oilPressureBar,
-      v.telemetry.coolantTempC,
-      v.telemetry.fuelLevelLiters,
-      v.containersMovedToday,
+      v.radpoo?.electrical.externalVoltage.value ?? 'ناموجود',
+      v.radpoo?.electrical.trackerBatteryPct.value ?? 'ناموجود',
+      v.radpoo?.electrical.gsmSignal.value ?? 'ناموجود',
+      v.radpoo?.electrical.pdop.value ?? 'ناموجود',
+      v.radpoo?.electrical.ignition.value ?? 'ناموجود',
+      v.lastUpdateDateTime,
     ]);
-    exportRowsToCsv('nexora-telemetry-gauges.csv', headers, rows);
-    onNotify('گزارش تله‌متری و گیج‌های انتخاب‌شده دانلود شد.');
+    exportRowsToCsv('nexora-electrical-telemetry.csv', headers, rows);
+    onNotify('گزارش تله‌متری برق و ردیاب با موفقیت دانلود شد.');
   };
 
   const speedChartPoints = useMemo(() => {
     if (historyBuffer.length < 2) return '';
-    const w = 520;
-    const h = 135;
-    const maxSpd = 40;
     return historyBuffer
       .map((pt, i) => {
-        const x = 36 + (i / (historyBuffer.length - 1)) * w;
-        const y = 18 + (1 - Math.min(1, pt.avgSpeed / maxSpd)) * h;
+        const x = 36 + (i / (historyBuffer.length - 1)) * 520;
+        const y = 18 + (1 - Math.min(1, pt.avgSpeed / 60)) * 135;
         return `${x.toFixed(1)},${y.toFixed(1)}`;
       })
       .join(' ');
   }, [historyBuffer]);
 
-  const rpmChartPoints = useMemo(() => {
-    if (historyBuffer.length < 2) return '';
-    const w = 520;
-    const h = 135;
-    const maxRpm = 2200;
-    return historyBuffer
-      .map((pt, i) => {
-        const x = 36 + (i / (historyBuffer.length - 1)) * w;
-        const y = 18 + (1 - Math.min(1, pt.avgRpm / maxRpm)) * h;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
-  }, [historyBuffer]);
+  const extVoltMax = voltageScaled ? 32 : 32000;
 
   return (
     <main className="flex-1 min-w-0 p-lg space-y-md">
-      {/* PAGE HEADER & SCOPE CONTROLS */}
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-md pb-sm border-b border-border-standard">
         <div className="space-y-xs">
           <div className="flex items-center gap-xs font-label text-label-sm text-text-secondary">
-            <span>داشبورد تله‌متری و گیج‌های زنده</span>
+            <span>داشبورد سلامت برق، ردیاب و گیج‌ها</span>
             <span aria-hidden="true">·</span>
-            <span>مجتمع بندری شهید رجایی</span>
+            <span>{radpooState?.dataSourceLabel ?? 'منبع سامانه'}</span>
             <span aria-hidden="true">·</span>
             <span dir="ltr" className="font-code">
-              {lastRefreshTime.split(' ')[1] || '14:30:12'}
+              {lastRefreshTime}
             </span>
           </div>
           <h1 className="font-headline text-headline-lg text-text-primary flex items-center gap-sm">
@@ -543,9 +463,7 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
           </h1>
         </div>
 
-        {/* Clean Action Strip */}
         <div className="flex flex-wrap items-center gap-sm">
-          {/* Scope Mode Segmented Control */}
           <div
             className="inline-flex rounded-sm border border-border-input bg-surface-secondary overflow-hidden"
             role="group"
@@ -553,7 +471,7 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
           >
             {[
               { id: 'single' as ScopeMode, label: 'تک خودرو' },
-              { id: 'group' as ScopeMode, label: 'گروهی / پیمانکار' },
+              { id: 'group' as ScopeMode, label: 'گروهی' },
               { id: 'custom' as ScopeMode, label: 'ترکیب دلخواه' },
             ].map((m) => (
               <button
@@ -580,17 +498,8 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
                 : 'bg-surface text-text-primary border-border-input hover:bg-surface-hover'
             }`}
           >
-            {isLiveStreaming ? (
-              <>
-                <Pause className="w-[14px] h-[14px]" aria-hidden="true" />
-                <span>دریافت زنده</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-[14px] h-[14px]" aria-hidden="true" />
-                <span>توقف موقت</span>
-              </>
-            )}
+            {isLiveStreaming ? <Pause className="w-[14px] h-[14px]" /> : <Play className="w-[14px] h-[14px]" />}
+            <span>{isLiveStreaming ? 'به‌روزرسانی فعال' : 'توقف موقت'}</span>
           </button>
 
           <button
@@ -599,36 +508,49 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
             disabled={activeVehicles.length === 0}
             className="h-[32px] px-widget rounded-sm border border-border-input bg-surface text-text-primary hover:bg-surface-hover disabled:opacity-50 flex items-center gap-xs font-label text-label-md cursor-pointer whitespace-nowrap"
           >
-            <Download className="w-[14px] h-[14px] text-primary-action" aria-hidden="true" />
+            <Download className="w-[14px] h-[14px] text-primary-action" />
             <span>خروجی CSV</span>
           </button>
         </div>
       </div>
 
-      {/* CONTEXTUAL SELECTION BAR (Adapts cleanly to Single / Group / Custom) */}
-      <section
-        aria-label="تنظیم ترکیب خودروها"
-        className="bg-surface border border-border-standard rounded-sm p-md space-y-sm"
-      >
+      {/* Explicit Unsupported Engine/Fuel Notice */}
+      <div className="p-sm rounded-sm bg-surface-secondary border border-border-divider flex flex-wrap items-center justify-between gap-sm font-label text-label-sm text-text-secondary">
+        <span className="flex items-center gap-xs">
+          <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
+          <span>
+            شاخص‌های سوخت (Fuel Level)، دور موتور (RPM)، دمای آب و خطاهای CANbus/ECU در RADPOO
+            تایید نشده‌اند و غیرفعال هستند؛ توجه: <code className="font-code">io113</code> درصد باتری
+            داخلی ردیاب است و نه سوخت.
+          </span>
+        </span>
+        <button
+          type="button"
+          onClick={() => onNavigate('radpoo', { navId: 'mod:radpoo' })}
+          className="text-primary-action hover:underline cursor-pointer"
+        >
+          تنظیم ضرایب و آستانه‌ها در مرکز RADPOO ←
+        </button>
+      </div>
+
+      {/* Scope Bar */}
+      <section className="bg-surface border border-border-standard rounded-sm p-md space-y-sm">
         <div className="flex flex-wrap items-center justify-between gap-md">
           {scopeMode === 'single' && (
             <div className="flex flex-wrap items-center gap-md">
               <div className="flex items-center gap-sm">
-                <label
-                  htmlFor="single-vehicle-select"
-                  className="font-label text-label-md text-text-secondary"
-                >
-                  انتخاب کشنده:
+                <label htmlFor="single-vehicle-select" className="font-label text-label-md text-text-secondary">
+                  انتخاب خودرو:
                 </label>
                 <select
                   id="single-vehicle-select"
                   value={selectedVehicleId}
                   onChange={(e) => onSelectVehicle(e.target.value)}
-                  className="h-[32px] min-w-[240px] px-sm rounded-sm border border-border-input bg-surface font-body text-body-md text-text-primary focus:border-border-focus focus:outline-none"
+                  className="h-[32px] min-w-[240px] px-sm rounded-sm border border-border-input bg-surface font-body text-body-md text-text-primary"
                 >
                   {vehicles.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.code} — {v.contractorName} ({getStatusText(v.status)})
+                      {v.code} — {v.trackerId} ({getStatusText(v.status)})
                     </option>
                   ))}
                 </select>
@@ -636,9 +558,9 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
               {activeVehicles[0] && (
                 <div className="flex flex-wrap items-center gap-sm text-body-md text-text-secondary">
                   <span>راننده: {activeVehicles[0].driverName}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>منطقه: {activeVehicles[0].currentZoneName}</span>
-                  <span aria-hidden="true">·</span>
+                  <span>·</span>
+                  <span>سخت‌افزار: {activeVehicles[0].radpoo?.hardwareDevice ?? 'نامشخص'}</span>
+                  <span>·</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -659,32 +581,24 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
           {scopeMode === 'group' && (
             <div className="flex flex-wrap items-center gap-md">
               <div className="flex items-center gap-sm">
-                <label
-                  htmlFor="group-fleet-select"
-                  className="font-label text-label-md text-text-secondary"
-                >
-                  گروه یا پیمانکار:
+                <label htmlFor="group-fleet-select" className="font-label text-label-md text-text-secondary">
+                  گروه ناوگان:
                 </label>
                 <select
                   id="group-fleet-select"
                   value={selectedGroupId}
                   onChange={(e) => setSelectedGroupId(e.target.value)}
-                  className="h-[32px] min-w-[220px] px-sm rounded-sm border border-border-input bg-surface font-body text-body-md text-text-primary focus:border-border-focus focus:outline-none"
+                  className="h-[32px] min-w-[220px] px-sm rounded-sm border border-border-input bg-surface font-body text-body-md text-text-primary"
                 >
-                  <option value="all">کل ناوگان پایش‌شده ({toPersianDigits(vehicles.length)} دستگاه)</option>
-                  {CONTRACTOR_GROUPS.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name} ({toPersianDigits(vehicles.filter((v) => v.contractorId === g.id).length)} فعال در نقشه)
-                    </option>
-                  ))}
+                  <option value="all">کل ناوگان فعلی ({toPersianDigits(vehicles.length)} دستگاه)</option>
                 </select>
               </div>
               <div className="flex items-center gap-sm text-body-md text-text-secondary tabular-nums">
                 <span>در حال حرکت: {toPersianDigits(aggregates.movingCount)}</span>
-                <span aria-hidden="true">·</span>
-                <span>جابه‌جایی کانتینر امروز: {toPersianDigits(aggregates.totalContainers)}</span>
-                <span aria-hidden="true">·</span>
-                <span>مجموع سوخت مخازن: {toPersianDigits(aggregates.totalFuelLiters)} لیتر</span>
+                <span>·</span>
+                <span>سوئیچ باز (io239): {toPersianDigits(aggregates.ignitionOnCount)}</span>
+                <span>·</span>
+                <span>دارای هشدار: {toPersianDigits(aggregates.alertCount)}</span>
               </div>
             </div>
           )}
@@ -693,45 +607,44 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
             <div className="w-full space-y-sm">
               <div className="flex flex-wrap items-center justify-between gap-sm">
                 <div className="flex items-center gap-xs font-label text-label-md text-text-primary">
-                  <SlidersHorizontal className="w-4 h-4 text-primary-action" aria-hidden="true" />
+                  <SlidersHorizontal className="w-4 h-4 text-primary-action" />
                   <span>
-                    انتخاب دلخواه خودروها ({toPersianDigits(customVehicleIds.length)} از{' '}
-                    {toPersianDigits(vehicles.length)} انتخاب‌شده)
+                    انتخاب دلخواه ({toPersianDigits(customVehicleIds.length)} از {toPersianDigits(vehicles.length)})
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-xs">
                   <button
                     type="button"
                     onClick={() => applyCustomPreset('moving')}
-                    className="h-[28px] px-sm rounded-sm border border-border-input bg-surface-secondary hover:bg-surface-hover font-label text-label-sm cursor-pointer"
+                    className="h-[28px] px-sm rounded-sm border border-border-input bg-surface-secondary font-label text-label-sm cursor-pointer"
                   >
-                    فقط خودروهای در حال حرکت
+                    فقط متحرک
                   </button>
                   <button
                     type="button"
                     onClick={() => applyCustomPreset('critical')}
-                    className="h-[28px] px-sm rounded-sm border border-border-input bg-surface-secondary hover:bg-surface-hover font-label text-label-sm cursor-pointer"
+                    className="h-[28px] px-sm rounded-sm border border-border-input bg-surface-secondary font-label text-label-sm cursor-pointer"
                   >
                     دارای هشدار
                   </button>
                   <button
                     type="button"
                     onClick={() => applyCustomPreset('all')}
-                    className="h-[28px] px-sm rounded-sm border border-border-input bg-surface-secondary hover:bg-surface-hover font-label text-label-sm cursor-pointer"
+                    className="h-[28px] px-sm rounded-sm border border-border-input bg-surface-secondary font-label text-label-sm cursor-pointer"
                   >
                     انتخاب همه
                   </button>
                   <button
                     type="button"
                     onClick={() => applyCustomPreset('clear')}
-                    className="h-[28px] px-sm rounded-sm border border-border-input bg-surface hover:bg-surface-hover font-label text-label-sm text-text-secondary cursor-pointer"
+                    className="h-[28px] px-sm rounded-sm border border-border-input bg-surface font-label text-label-sm cursor-pointer"
                   >
                     پاک کردن
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7 gap-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-xs max-h-[120px] overflow-y-auto">
                 {vehicles.map((v) => {
                   const checked = customVehicleIds.includes(v.id);
                   return (
@@ -739,21 +652,16 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
                       key={v.id}
                       type="button"
                       onClick={() => toggleCustomVehicle(v.id)}
-                      className={`h-[34px] px-sm rounded-sm border flex items-center justify-between gap-xs text-right cursor-pointer transition-colors ${
+                      className={`h-[32px] px-sm rounded-sm border flex items-center justify-between gap-xs cursor-pointer ${
                         checked
                           ? 'bg-surface-selected border-primary-action text-primary font-medium'
-                          : 'bg-surface border-border-divider text-text-secondary hover:bg-surface-hover'
+                          : 'bg-surface border-border-divider text-text-secondary'
                       }`}
                     >
                       <span dir="ltr" className="font-code text-code-xs truncate">
                         {v.code}
                       </span>
-                      <span className="flex items-center gap-1 shrink-0">
-                        {v.hasCriticalAlert && (
-                          <AlertCircle className="w-3 h-3 text-critical" aria-hidden="true" />
-                        )}
-                        {checked && <Check className="w-3.5 h-3.5 text-primary-action" aria-hidden="true" />}
-                      </span>
+                      {checked && <Check className="w-3.5 h-3.5 text-primary-action shrink-0" />}
                     </button>
                   );
                 })}
@@ -763,268 +671,200 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
         </div>
       </section>
 
-      {/* EMPTY STATE WHEN CUSTOM COMBINATION HAS 0 VEHICLES */}
       {activeVehicles.length === 0 ? (
         <div className="bg-surface border border-border-standard rounded-sm p-lg text-center space-y-sm py-12">
-          <Truck className="w-10 h-10 text-text-muted mx-auto" aria-hidden="true" />
+          <Truck className="w-10 h-10 text-text-muted mx-auto" />
           <h2 className="font-headline text-headline-md text-text-primary">
-            هیچ خودرویی در ترکیب فعلی انتخاب نشده است
+            داده‌ای برای نمایش گیج‌های تله‌متری وجود ندارد
           </h2>
           <p className="font-body text-body-md text-text-secondary max-w-md mx-auto">
-            برای نمایش گیج‌های زنده، نمودارها و مقایسه عملکرد، حداقل یک کشنده از فهرست بالا انتخاب کنید.
+            برای مشاهده گیج‌های واقعی سرعت، ولتاژ تغذیه و سلامت ردیاب، اتصال زنده RADPOO را
+            همگام‌سازی کنید یا فایل اسنپ‌شات JSON مجاز را وارد نمایید.
           </p>
           <button
             type="button"
-            onClick={() => applyCustomPreset('moving')}
+            onClick={() => onNavigate('radpoo', { navId: 'mod:radpoo' })}
             className="h-[34px] px-md rounded-sm bg-primary-action text-on-primary-action hover:bg-primary-hover font-label text-label-md cursor-pointer"
           >
-            انتخاب خودروهای در حال حرکت
+            رفتن به مرکز اتصال RADPOO
           </button>
         </div>
       ) : (
         <>
-          {/* ROW 1: 4 PRECISION RADIAL INSTRUMENT GAUGES */}
+          {/* ROW 1: 4 VERIFIED RADIAL GAUGES (Speed, External Voltage, Tracker Battery %, GSM Signal) */}
           <section
-            aria-label="گیج‌های دقیق تله‌متری"
+            aria-label="گیج‌های سلامت برق، ردیاب و سرعت"
             className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-md"
           >
             <RadialGauge
               title={scopeMode === 'single' ? 'سرعت لحظه‌ای' : 'میانگین سرعت ناوگان'}
               value={aggregates.avgSpeed}
               min={0}
-              max={40}
+              max={80}
               unit="km/h"
-              formattedValue={String(aggregates.avgSpeed)}
-              subtitle={
-                scopeMode === 'single'
-                  ? 'سقف مجاز اسکله: ۲۵'
-                  : `${toPersianDigits(aggregates.movingCount)} از ${toPersianDigits(aggregates.count)} متحرک`
-              }
+              formattedValue={aggregates.avgSpeed !== null ? String(aggregates.avgSpeed) : '—'}
+              subtitle={`${toPersianDigits(aggregates.movingCount)} از ${toPersianDigits(
+                aggregates.count
+              )} متحرک`}
               statusLabel={
-                aggregates.avgSpeed > 28
+                (aggregates.avgSpeed ?? 0) > 60
                   ? 'سرعت بالا'
-                  : aggregates.avgSpeed > 0
+                  : (aggregates.avgSpeed ?? 0) > 0
                   ? 'در حرکت'
                   : 'توقف'
               }
-              statusTone={aggregates.avgSpeed > 28 ? 'warning' : 'normal'}
+              statusTone={(aggregates.avgSpeed ?? 0) > 60 ? 'warning' : 'normal'}
               zones={[
-                { from: 0, to: 25, color: '#2E7D32' },
-                { from: 25, to: 30, color: '#B7791F' },
-                { from: 30, to: 40, color: '#C62828' },
+                { from: 0, to: 45, color: '#2E7D32' },
+                { from: 45, to: 65, color: '#B7791F' },
+                { from: 65, to: 80, color: '#C62828' },
               ]}
             />
 
             <RadialGauge
-              title={scopeMode === 'single' ? 'دور موتور لحظه‌ای' : 'میانگین دور موتور'}
-              value={aggregates.avgRpm}
+              title="ولتاژ تغذیه خارجی (io66)"
+              value={aggregates.avgExtVoltage}
               min={0}
-              max={2400}
-              unit="RPM"
-              formattedValue={aggregates.avgRpm.toLocaleString('en-US')}
-              subtitle="بازه بهینه: ۱۰۰۰ تا ۱۷۰۰"
-              statusLabel={
-                aggregates.avgRpm > 1850
-                  ? 'بار زیاد'
-                  : aggregates.avgRpm > 850
-                  ? 'بهینه'
-                  : aggregates.avgRpm > 0
-                  ? 'درجا'
-                  : 'خاموش'
+              max={extVoltMax}
+              unit={voltageScaled ? 'V' : 'خام'}
+              formattedValue={
+                aggregates.avgExtVoltage !== null ? String(aggregates.avgExtVoltage) : '—'
               }
-              statusTone={aggregates.avgRpm > 1850 ? 'warning' : 'normal'}
+              subtitle={voltageScaled ? 'ضریب 0.001 تاییدشده' : 'مقدار خام (واحد تاییدنشده)'}
+              statusLabel="تغذیه ردیاب"
+              statusTone="normal"
               zones={[
-                { from: 600, to: 900, color: '#7955A8' },
-                { from: 900, to: 1750, color: '#2E7D32' },
-                { from: 1750, to: 2400, color: '#B7791F' },
+                { from: 0, to: extVoltMax * 0.35, color: '#C62828' },
+                { from: extVoltMax * 0.35, to: extVoltMax * 0.85, color: '#2E7D32' },
+                { from: extVoltMax * 0.85, to: extVoltMax, color: '#B7791F' },
               ]}
             />
 
             <RadialGauge
-              title={scopeMode === 'single' ? 'سطح مخزن سوخت' : 'میانگین ذخیره سوخت'}
-              value={aggregates.avgFuelPct}
+              title="باتری داخلی ردیاب (io113)"
+              value={aggregates.avgTrackerBatPct}
               min={0}
               max={100}
               unit="%"
-              formattedValue={String(aggregates.avgFuelPct)}
-              subtitle={`حجم کل: ${toPersianDigits(aggregates.totalFuelLiters)} لیتر`}
-              statusLabel={aggregates.avgFuelPct < 25 ? 'کم‌سوخت' : 'پایدار'}
-              statusTone={aggregates.avgFuelPct < 25 ? 'critical' : 'normal'}
+              formattedValue={
+                aggregates.avgTrackerBatPct !== null ? String(aggregates.avgTrackerBatPct) : '—'
+              }
+              subtitle="شارژ داخلی ردیاب (نه سوخت!)"
+              statusLabel={
+                aggregates.avgTrackerBatPct !== null && aggregates.avgTrackerBatPct < 25
+                  ? 'کم‌شارژ'
+                  : 'عادی'
+              }
+              statusTone={
+                aggregates.avgTrackerBatPct !== null && aggregates.avgTrackerBatPct < 25
+                  ? 'critical'
+                  : 'normal'
+              }
               zones={[
-                { from: 0, to: 22, color: '#C62828' },
-                { from: 22, to: 45, color: '#B7791F' },
-                { from: 45, to: 100, color: '#2E7D32' },
+                { from: 0, to: 25, color: '#C62828' },
+                { from: 25, to: 50, color: '#B7791F' },
+                { from: 50, to: 100, color: '#2E7D32' },
               ]}
             />
 
             <RadialGauge
-              title={scopeMode === 'single' ? 'دمای آب موتور' : 'میانگین دمای موتور'}
-              value={aggregates.avgCoolant}
-              min={30}
-              max={120}
-              unit="°C"
-              formattedValue={String(aggregates.avgCoolant)}
-              subtitle={`فشار روغن: ${aggregates.avgOilBar} bar · ${aggregates.avgVoltage} V`}
+              title="سیگنال GSM و دقت GNSS"
+              value={aggregates.avgGsmSignal}
+              min={0}
+              max={5}
+              unit="سطح"
+              formattedValue={
+                aggregates.avgGsmSignal !== null ? String(aggregates.avgGsmSignal) : '—'
+              }
+              subtitle={`PDOP: ${aggregates.avgPdop ?? '—'} (${pdopScaled ? 'تاییدشده' : 'خام'})`}
               statusLabel={
-                aggregates.avgCoolant >= 95
-                  ? 'هشدار دما'
-                  : aggregates.avgOilBar > 0 && aggregates.avgOilBar < 1.5
-                  ? 'فشار روغن پایین'
-                  : 'عادی'
+                aggregates.avgGsmSignal !== null && aggregates.avgGsmSignal < 2 ? 'ضعیف' : 'مطلوب'
               }
               statusTone={
-                aggregates.avgCoolant >= 95 ||
-                (aggregates.avgOilBar > 0 && aggregates.avgOilBar < 1.5)
-                  ? 'critical'
-                  : aggregates.avgCoolant >= 90
+                aggregates.avgGsmSignal !== null && aggregates.avgGsmSignal < 2
                   ? 'warning'
                   : 'normal'
               }
               zones={[
-                { from: 30, to: 90, color: '#2E7D32' },
-                { from: 90, to: 98, color: '#B7791F' },
-                { from: 98, to: 120, color: '#C62828' },
+                { from: 0, to: 1.5, color: '#C62828' },
+                { from: 1.5, to: 3, color: '#B7791F' },
+                { from: 3, to: 5, color: '#2E7D32' },
               ]}
             />
           </section>
 
-          {/* ROW 2: REAL-TIME TREND STREAM + COMPARATIVE VEHICLE BAR CHART */}
+          {/* ROW 2: TREND & COMPARISON */}
           <div className="grid grid-cols-12 gap-md">
-            {/* Real-time Rolling Telemetry Line Chart (6/12) */}
             <article className="col-span-12 lg:col-span-6 bg-surface border border-border-standard rounded-sm overflow-hidden">
               <header className="px-md py-sm bg-surface-secondary border-b border-border-divider flex items-center justify-between">
                 <div className="flex items-center gap-xs">
-                  <Activity className="w-4 h-4 text-primary-action" aria-hidden="true" />
+                  <Activity className="w-4 h-4 text-primary-action" />
                   <h2 className="font-headline text-headline-sm text-text-primary">
-                    روند لحظه‌ای سرعت و دور موتور
+                    روند ثبت‌شده سرعت میانگین ناوگان منتخب
                   </h2>
                 </div>
-                <div className="flex items-center gap-md text-label-sm text-text-secondary">
-                  <span className="flex items-center gap-xs">
-                    <span className="w-2.5 h-[2px] bg-primary-action inline-block" />
-                    سرعت (km/h)
-                  </span>
-                  <span className="flex items-center gap-xs">
-                    <span className="w-2.5 h-[2px] bg-success inline-block" />
-                    دور موتور
-                  </span>
-                </div>
+                <span className="font-label text-label-sm text-text-secondary">
+                  تعداد نمونه: {toPersianDigits(historyBuffer.length)}
+                </span>
               </header>
-
               <div className="p-md relative">
-                <svg
-                  viewBox="0 0 580 175"
-                  className="w-full h-[180px]"
-                  role="img"
-                  aria-label="نمودار روند زنده سرعت و دور موتور"
-                >
-                  <g stroke="#E8EBEF" strokeWidth="1">
-                    <line x1="36" y1="18" x2="556" y2="18" />
-                    <line x1="36" y1="63" x2="556" y2="63" />
-                    <line x1="36" y1="108" x2="556" y2="108" />
-                    <line x1="36" y1="153" x2="556" y2="153" />
-                  </g>
-                  <g fill="#8B95A1" fontFamily="Fira Sans" fontSize="9" textAnchor="end">
-                    <text x="30" y="21">40</text>
-                    <text x="30" y="66">27</text>
-                    <text x="30" y="111">13</text>
-                    <text x="30" y="156">0</text>
-                  </g>
-
-                  {speedChartPoints && (
-                    <polyline
-                      fill="none"
-                      stroke="#326A8C"
-                      strokeWidth="2.4"
-                      points={speedChartPoints}
-                    />
-                  )}
-                  {rpmChartPoints && (
-                    <polyline
-                      fill="none"
-                      stroke="#2E7D32"
-                      strokeWidth="1.8"
-                      strokeDasharray="5 3"
-                      points={rpmChartPoints}
-                    />
-                  )}
-
-                  {historyBuffer.map((pt, idx) => {
-                    const x =
-                      historyBuffer.length > 1
-                        ? 36 + (idx / (historyBuffer.length - 1)) * 520
-                        : 296;
-                    const ySpd = 18 + (1 - Math.min(1, pt.avgSpeed / 40)) * 135;
-                    return (
-                      <g
-                        key={idx}
-                        onMouseEnter={() => setHoveredSampleIdx(idx)}
-                        onMouseLeave={() => setHoveredSampleIdx(null)}
-                        className="cursor-pointer"
-                      >
-                        <line
-                          x1={x}
-                          y1="18"
-                          x2={x}
-                          y2="153"
-                          stroke={hoveredSampleIdx === idx ? '#7297B4' : 'transparent'}
-                          strokeDasharray="2 2"
-                        />
-                        <circle
-                          cx={x}
-                          cy={ySpd}
-                          r={hoveredSampleIdx === idx ? 4.5 : 2.8}
-                          fill="#326A8C"
-                        />
-                        {(idx === 0 ||
-                          idx === Math.floor(historyBuffer.length / 2) ||
-                          idx === historyBuffer.length - 1) && (
-                          <text
-                            x={x}
-                            y="169"
-                            fill="#8B95A1"
-                            fontFamily="Fira Sans"
-                            fontSize="9"
-                            textAnchor="middle"
-                          >
-                            {pt.time}
-                          </text>
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
-
+                {historyBuffer.length < 2 ? (
+                  <div className="h-[180px] flex items-center justify-center text-text-secondary font-body text-body-md">
+                    با هر همگام‌سازی واقعی جدید، روند واقعی در این نمودار ثبت می‌شود.
+                  </div>
+                ) : (
+                  <svg viewBox="0 0 580 175" className="w-full h-[180px]" role="img">
+                    <g stroke="#E8EBEF" strokeWidth="1">
+                      <line x1="36" y1="18" x2="556" y2="18" />
+                      <line x1="36" y1="63" x2="556" y2="63" />
+                      <line x1="36" y1="108" x2="556" y2="108" />
+                      <line x1="36" y1="153" x2="556" y2="153" />
+                    </g>
+                    <g fill="#8B95A1" fontFamily="Fira Sans" fontSize="9" textAnchor="end">
+                      <text x="30" y="21">60</text>
+                      <text x="30" y="66">40</text>
+                      <text x="30" y="111">20</text>
+                      <text x="30" y="156">0</text>
+                    </g>
+                    {speedChartPoints && (
+                      <polyline fill="none" stroke="#326A8C" strokeWidth="2.4" points={speedChartPoints} />
+                    )}
+                    {historyBuffer.map((pt, idx) => {
+                      const x = 36 + (idx / (historyBuffer.length - 1)) * 520;
+                      const ySpd = 18 + (1 - Math.min(1, pt.avgSpeed / 60)) * 135;
+                      return (
+                        <g
+                          key={idx}
+                          onMouseEnter={() => setHoveredSampleIdx(idx)}
+                          onMouseLeave={() => setHoveredSampleIdx(null)}
+                        >
+                          <circle cx={x} cy={ySpd} r={hoveredSampleIdx === idx ? 4.5 : 3} fill="#326A8C" />
+                        </g>
+                      );
+                    })}
+                  </svg>
+                )}
                 {hoveredSampleIdx !== null && historyBuffer[hoveredSampleIdx] && (
-                  <div className="absolute top-3 left-4 bg-primary-dark text-on-primary px-sm py-xs rounded-sm text-label-sm shadow-sm flex items-center gap-sm tabular-nums">
-                    <span dir="ltr" className="font-code">
-                      {historyBuffer[hoveredSampleIdx].time}
-                    </span>
-                    <span>سرعت: {historyBuffer[hoveredSampleIdx].avgSpeed} km/h</span>
-                    <span>دور: {historyBuffer[hoveredSampleIdx].avgRpm} RPM</span>
+                  <div className="absolute top-3 left-4 bg-primary-dark text-on-primary px-sm py-xs rounded-sm text-label-sm shadow-sm">
+                    {historyBuffer[hoveredSampleIdx].time}: {historyBuffer[hoveredSampleIdx].avgSpeed} km/h
                   </div>
                 )}
               </div>
             </article>
 
-            {/* Comparative Bar Chart Across Selected Vehicles (6/12) */}
             <article className="col-span-12 lg:col-span-6 bg-surface border border-border-standard rounded-sm overflow-hidden">
               <header className="px-md py-sm bg-surface-secondary border-b border-border-divider flex flex-wrap items-center justify-between gap-sm">
                 <div className="flex items-center gap-xs">
-                  <Layers className="w-4 h-4 text-primary-action" aria-hidden="true" />
+                  <Layers className="w-4 h-4 text-primary-action" />
                   <h2 className="font-headline text-headline-sm text-text-primary">
-                    مقایسه عملکرد خودروهای منتخب
+                    مقایسه سلامت برق و سیگنال ردیاب‌ها
                   </h2>
                 </div>
-                <div
-                  className="inline-flex rounded-sm border border-border-input bg-surface overflow-hidden"
-                  role="group"
-                  aria-label="شاخص نمودار مقایسه‌ای"
-                >
+                <div className="inline-flex rounded-sm border border-border-input bg-surface overflow-hidden">
                   {[
                     { id: 'speed' as const, label: 'سرعت' },
-                    { id: 'fuel' as const, label: 'سوخت' },
-                    { id: 'containers' as const, label: 'کانتینر' },
+                    { id: 'battery' as const, label: 'باتری ردیاب' },
+                    { id: 'gsm' as const, label: 'سیگنال GSM' },
                   ].map((tab) => (
                     <button
                       key={tab.id}
@@ -1043,82 +883,60 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
               </header>
 
               <div className="p-md space-y-sm max-h-[212px] overflow-y-auto">
-                {(scopeMode === 'single' ? vehicles.slice(0, 6) : activeVehicles).map(
-                  (v) => {
-                    const isFocused = v.id === selectedVehicleId;
-                    const fuelPct = Math.round(
-                      (v.telemetry.fuelLevelLiters /
-                        Math.max(1, v.telemetry.fuelCapacityLiters)) *
-                        100
-                    );
-                    const pct =
-                      chartMetric === 'speed'
-                        ? Math.min(100, Math.round((v.speedKmh / 35) * 100))
-                        : chartMetric === 'fuel'
-                        ? fuelPct
-                        : Math.min(100, Math.round((v.containersMovedToday / 30) * 100));
+                {activeVehicles.slice(0, 30).map((v) => {
+                  const bat = v.radpoo?.electrical.trackerBatteryPct.value;
+                  const gsm = v.radpoo?.electrical.gsmSignal.value;
+                  const pct =
+                    chartMetric === 'speed'
+                      ? Math.min(100, Math.round((v.speedKmh / 60) * 100))
+                      : chartMetric === 'battery'
+                      ? bat ?? 0
+                      : Math.min(100, Math.round(((gsm ?? 0) / 5) * 100));
+                  const labelText =
+                    chartMetric === 'speed'
+                      ? `${v.speedKmh} km/h`
+                      : chartMetric === 'battery'
+                      ? bat !== null && bat !== undefined
+                        ? `${bat}%`
+                        : 'ناموجود'
+                      : gsm !== null && gsm !== undefined
+                      ? `${gsm}`
+                      : 'ناموجود';
 
-                    const valueText =
-                      chartMetric === 'speed'
-                        ? `${v.speedKmh} km/h`
-                        : chartMetric === 'fuel'
-                        ? `${fuelPct}% (${v.telemetry.fuelLevelLiters} L)`
-                        : `${toPersianDigits(v.containersMovedToday)} کانتینر`;
-
-                    const barColor =
-                      chartMetric === 'speed' && v.speedKmh > 28
-                        ? 'bg-warning'
-                        : chartMetric === 'fuel' && fuelPct < 25
-                        ? 'bg-critical'
-                        : isFocused
-                        ? 'bg-primary'
-                        : 'bg-primary-action';
-
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectVehicle(v.id);
-                          setScopeMode('single');
-                        }}
-                        className={`w-full text-right p-xs rounded-sm hover:bg-surface-hover cursor-pointer block ${
-                          isFocused ? 'bg-surface-selected/60' : ''
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-label-sm mb-[3px]">
-                          <span className="flex items-center gap-sm">
-                            <span dir="ltr" className="font-code font-medium text-text-primary">
-                              {v.code}
-                            </span>
-                            <span className="text-text-secondary">{v.contractorName}</span>
-                          </span>
-                          <span dir="ltr" className="font-code text-text-primary tabular-nums">
-                            {valueText}
-                          </span>
-                        </div>
-                        <div className="h-2 bg-surface-table-header rounded-sm overflow-hidden">
-                          <div
-                            className={`h-full transition-all duration-200 ${barColor}`}
-                            style={{ width: `${Math.max(4, pct)}%` }}
-                          />
-                        </div>
-                      </button>
-                    );
-                  }
-                )}
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectVehicle(v.id);
+                        setScopeMode('single');
+                      }}
+                      className="w-full text-right p-xs rounded-sm hover:bg-surface-hover cursor-pointer block"
+                    >
+                      <div className="flex items-center justify-between text-label-sm mb-[3px]">
+                        <span className="font-code font-medium text-text-primary">{v.code}</span>
+                        <span dir="ltr" className="font-code text-text-secondary tabular-nums">
+                          {labelText}
+                        </span>
+                      </div>
+                      <div className="h-2 bg-surface-table-header rounded-sm overflow-hidden">
+                        <div className="h-full bg-primary-action" style={{ width: `${Math.max(2, pct)}%` }} />
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </article>
           </div>
 
-          {/* ROW 3: COMPACT TELEMETRY & MINI-GAUGE MATRIX TABLE */}
-          <section aria-label="جدول تله‌متری لحظه‌ای خودروهای منتخب">
+          {/* ROW 3: REAL ELECTRICAL & TRACKER HEALTH TABLE */}
+          <section>
             <div className="flex items-center justify-between mb-xs">
               <h2 className="font-headline text-headline-md text-text-primary">
-                وضعیت لحظه‌ای سنسورها به تفکیک کشنده
+                ماتریس تشخیصی برق و سلامت ردیاب به تفکیک خودرو
               </h2>
               <span className="font-label text-label-sm text-text-secondary">
-                کلیک روی هر خودرو برای نمایش پرونده ۳۶۰ یا نقشه زنده
+                نمایش حداکثر ۱۰۰ ردیف اول · فیلتر شده ({toPersianDigits(activeVehicles.length)} خودرو)
               </span>
             </div>
 
@@ -1126,142 +944,74 @@ export const TelemetryGaugesDashboard: React.FC<TelemetryGaugesDashboardProps> =
               <table className="w-full border-collapse text-right">
                 <thead className="bg-surface-table-header border-b border-border-standard">
                   <tr className="h-[38px]">
-                    <th className="px-md py-xs font-label text-label-md text-on-surface-table-header">
-                      کد کشنده
-                    </th>
-                    <th className="px-md py-xs font-label text-label-md text-on-surface-table-header">
-                      پیمانکار / راننده
-                    </th>
-                    <th className="px-md py-xs font-label text-label-md text-on-surface-table-header">
-                      وضعیت
-                    </th>
-                    <th className="px-md py-xs font-label text-label-md text-on-surface-table-header">
-                      سرعت / دور موتور
-                    </th>
-                    <th className="px-md py-xs font-label text-label-md text-on-surface-table-header">
-                      سطح سوخت
-                    </th>
-                    <th className="px-md py-xs font-label text-label-md text-on-surface-table-header">
-                      فشار روغن / دما
-                    </th>
-                    <th className="px-md py-xs font-label text-label-md text-on-surface-table-header">
-                      عملیات
-                    </th>
+                    <th className="px-sm font-label text-label-md">خودرو / ردیاب</th>
+                    <th className="px-sm font-label text-label-md">وضعیت</th>
+                    <th className="px-sm font-label text-label-md">ولتاژ خارجی (io66)</th>
+                    <th className="px-sm font-label text-label-md">باتری ردیاب (io113 / io67)</th>
+                    <th className="px-sm font-label text-label-md">GSM / GNSS / PDOP</th>
+                    <th className="px-sm font-label text-label-md">سوئیچ / خواب / تازگی داده</th>
+                    <th className="px-sm font-label text-label-md">عملیات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-divider">
-                  {activeVehicles.map((v) => {
-                    const fuelPct = Math.round(
-                      (v.telemetry.fuelLevelLiters /
-                        Math.max(1, v.telemetry.fuelCapacityLiters)) *
-                        100
-                    );
-                    const oilCritical =
-                      v.telemetry.oilPressureBar > 0 && v.telemetry.oilPressureBar < 1.5;
-
+                  {activeVehicles.slice(0, 100).map((v) => {
+                    const el = v.radpoo?.electrical;
                     return (
-                      <tr key={v.id} className="h-[44px] hover:bg-surface-hover">
-                        <td className="px-md py-xs">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onSelectVehicle(v.id);
-                              setScopeMode('single');
-                            }}
-                            dir="ltr"
-                            className="font-code text-code-sm font-semibold text-primary-action hover:underline cursor-pointer"
-                          >
+                      <tr key={v.id} className="h-[46px] hover:bg-surface-hover">
+                        <td className="px-sm py-xs">
+                          <div className="font-code text-code-sm font-semibold text-primary-action">
                             {v.code}
-                          </button>
-                        </td>
-                        <td className="px-md py-xs">
-                          <div className="font-body text-body-md text-text-primary">
-                            {v.contractorName}
                           </div>
-                          <div className="font-label text-label-sm text-text-secondary">
-                            {v.driverName}
+                          <div className="font-code text-code-xs text-text-secondary">
+                            {v.radpoo?.hardwareDevice ?? 'سخت‌افزار نامشخص'} · {v.radpoo?.maskedImei ?? ''}
                           </div>
                         </td>
-                        <td className="px-md py-xs font-label text-label-md">
-                          <span
-                            className={
-                              v.status === 'moving'
-                                ? 'text-success'
-                                : v.status === 'idling'
-                                ? 'text-idling'
-                                : v.status === 'stopped'
-                                ? 'text-warning'
-                                : 'text-text-secondary'
-                            }
-                          >
-                            {getStatusText(v.status)}
-                          </span>
-                        </td>
-                        <td className="px-md py-xs tabular-nums">
-                          <div dir="ltr" className="font-code text-code-sm text-text-primary">
+                        <td className="px-sm py-xs font-label text-label-sm">
+                          <div>{getStatusText(v.status)}</div>
+                          <div dir="ltr" className="font-code text-code-xs text-text-secondary">
                             {v.speedKmh} km/h
                           </div>
-                          <div dir="ltr" className="font-code text-code-xs text-text-secondary">
-                            {v.telemetry.rpm} RPM
+                        </td>
+                        <td dir="ltr" className="px-sm py-xs font-code text-code-xs text-right">
+                          <span className="inline-flex items-center gap-1">
+                            <Zap className="w-3 h-3 text-primary-action" />
+                            {el?.externalVoltage.value ?? '—'} {el?.externalVoltage.unit ?? ''}
+                          </span>
+                        </td>
+                        <td dir="ltr" className="px-sm py-xs font-code text-code-xs text-right">
+                          <span className="inline-flex items-center gap-1">
+                            <BatteryCharging className="w-3 h-3 text-success" />
+                            {el?.trackerBatteryPct.value ?? '—'}% · {el?.internalBatteryVoltage.value ?? '—'}
+                          </span>
+                        </td>
+                        <td dir="ltr" className="px-sm py-xs font-code text-code-xs text-right">
+                          <span className="inline-flex items-center gap-1">
+                            <Radio className="w-3 h-3 text-primary-action" />
+                            GSM:{el?.gsmSignal.value ?? '—'} · GNSS:{el?.gnssStatus.value ?? '—'} · PDOP:
+                            {el?.pdop.value ?? '—'}
+                          </span>
+                        </td>
+                        <td className="px-sm py-xs font-label text-label-sm text-text-secondary">
+                          <div>
+                            io239={el?.ignition.value ?? '—'} · io200={el?.sleepMode.value ?? '—'}
+                          </div>
+                          <div dir="ltr" className="font-code text-code-xs">
+                            {v.lastUpdateDateTime}
                           </div>
                         </td>
-                        <td className="px-md py-xs">
-                          <div className="flex items-center gap-xs">
-                            <Fuel className="w-3.5 h-3.5 text-primary-action shrink-0" aria-hidden="true" />
-                            <div className="w-20 h-2 bg-surface-table-header rounded-sm overflow-hidden">
-                              <div
-                                className={`h-full ${
-                                  fuelPct < 25 ? 'bg-critical' : 'bg-primary-action'
-                                }`}
-                                style={{ width: `${fuelPct}%` }}
-                              />
-                            </div>
-                            <span dir="ltr" className="font-code text-code-xs tabular-nums">
-                              {fuelPct}%
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-md py-xs tabular-nums">
-                          <span
-                            dir="ltr"
-                            className={`font-code text-code-sm ${
-                              oilCritical ? 'text-critical font-semibold' : 'text-text-primary'
-                            }`}
+                        <td className="px-sm py-xs">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigate('vehicle360', {
+                                vehicleId: v.id,
+                                navId: 'fleet:vehicles',
+                              })
+                            }
+                            className="text-primary-action hover:underline font-label text-label-sm cursor-pointer"
                           >
-                            {v.telemetry.oilPressureBar} bar
-                          </span>
-                          <span className="text-text-muted mx-1">·</span>
-                          <span dir="ltr" className="font-code text-code-xs text-text-secondary">
-                            {v.telemetry.coolantTempC} °C
-                          </span>
-                        </td>
-                        <td className="px-md py-xs">
-                          <div className="flex items-center gap-sm font-label text-label-sm">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onNavigate('vehicle360', {
-                                  vehicleId: v.id,
-                                  navId: 'fleet:vehicles',
-                                })
-                              }
-                              className="text-primary-action hover:underline cursor-pointer whitespace-nowrap"
-                            >
-                              پرونده ۳۶۰
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onNavigate('live', {
-                                  vehicleId: v.id,
-                                  navId: 'live:map',
-                                })
-                              }
-                              className="text-text-secondary hover:text-primary cursor-pointer whitespace-nowrap"
-                            >
-                              نقشه زنده
-                            </button>
-                          </div>
+                            پرونده ۳۶۰
+                          </button>
                         </td>
                       </tr>
                     );

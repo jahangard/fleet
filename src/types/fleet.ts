@@ -1,4 +1,12 @@
-export type ScreenId = 'executive' | 'telemetry' | 'live' | 'vehicle360';
+import type { SanitizedVehicleRecord } from './radpoo';
+
+export type ScreenId =
+  | 'executive'
+  | 'telemetry'
+  | 'live'
+  | 'vehicle360'
+  | 'reports'
+  | 'radpoo';
 
 export type ExecutiveSubView =
   | 'overview'
@@ -19,20 +27,20 @@ export type VehicleStatus = 'moving' | 'stopped' | 'idling' | 'offline' | 'unkno
 export type AlertSeverity = 'critical' | 'high' | 'medium' | 'info';
 
 export interface VehicleTelemetry {
-  oilPressureBar: number;
-  coolantTempC: number;
-  transmissionOilTempC: number;
-  alternatorVoltage: number;
-  fuelRailPressureBar: number;
-  fuelLevelLiters: number;
-  fuelCapacityLiters: number;
-  engineHours: number;
-  odometerKm: number;
-  todayDistanceKm: number;
-  rpm: number;
-  satellites: number;
-  signalStrengthPct: number;
-  batteryVoltage: number;
+  oilPressureBar: number | null;
+  coolantTempC: number | null;
+  transmissionOilTempC: number | null;
+  alternatorVoltage: number | null;
+  fuelRailPressureBar: number | null;
+  fuelLevelLiters: number | null;
+  fuelCapacityLiters: number | null;
+  engineHours: number | null;
+  odometerKm: number | null;
+  todayDistanceKm: number | null;
+  rpm: number | null;
+  satellites: number | null;
+  signalStrengthPct: number | null;
+  batteryVoltage: number | null;
 }
 
 export interface TimelineSegment {
@@ -61,8 +69,8 @@ export interface Vehicle {
   technicalReadiness: 'آماده‌به‌کار' | 'نیازمند بررسی فنی' | 'در تعمیرگاه' | 'خارج از سرویس';
   currentZoneId: string;
   currentZoneName: string;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   mapX: number;
   mapY: number;
   headingDeg: number;
@@ -74,10 +82,10 @@ export interface Vehicle {
   roadStopMinutes?: number;
   offRouteMeters?: number;
   liveAlarmType?: LiveAlarmType | null;
-  containersMovedToday: number;
-  timeUtilizationPct: number;
-  fuelConsumedTodayLiters: number;
-  idleFuelTodayLiters: number;
+  containersMovedToday: number | null;
+  timeUtilizationPct: number | null;
+  fuelConsumedTodayLiters: number | null;
+  idleFuelTodayLiters: number | null;
   telemetry: VehicleTelemetry;
   timeline: TimelineSegment[];
   routePoints: Array<{ x: number; y: number }>;
@@ -88,12 +96,13 @@ export interface Vehicle {
     date: string;
     workshop: string;
     status: string;
-  };
+  } | null;
   upcomingPm: Array<{
     title: string;
     dueInfo: string;
     urgent: boolean;
   }>;
+  radpoo?: SanitizedVehicleRecord;
 }
 
 export interface ContractorGroup {
@@ -154,3 +163,45 @@ export interface MaintenanceRecord {
   notes: string;
   status: 'ثبت‌شده' | 'در حال انجام' | 'تکمیل‌شده';
 }
+
+export type MovementComplianceStatus =
+  | 'عادی'
+  | 'توقف جاده‌ای >۵د'
+  | 'تخطی سرعت'
+  | 'خروج از مسیر'
+  | 'محدوده ممنوعه';
+
+export interface VehicleMovementLog {
+  id: string;
+  vehicleId: string;
+  vehicleCode: string;
+  vehicleType: VehicleType;
+  plate: string;
+  model: string;
+  driverName: string;
+  contractorId: string;
+  contractorName: string;
+  date: string;
+  daysAgo: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  shift: 'day' | 'night';
+  shiftLabel: string;
+  originZoneId: string;
+  originZoneName: string;
+  destinationZoneId: string;
+  destinationZoneName: string;
+  entryTime: string;
+  exitTime: string;
+  durationMinutes: number;
+  movingMinutes: number;
+  stopMinutes: number;
+  idleMinutes: number;
+  distanceKm: number;
+  avgSpeedKmh: number;
+  maxSpeedKmh: number;
+  containersMoved: number;
+  fuelUsedLiters: number;
+  complianceStatus: MovementComplianceStatus;
+  isLiveActive?: boolean;
+  notes: string;
+}
+

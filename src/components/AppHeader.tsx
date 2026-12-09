@@ -12,11 +12,12 @@ import {
   Truck,
 } from 'lucide-react';
 import { ContractorGroup, FleetAlert, ScreenId, Vehicle } from '../types/fleet';
+import type { SanitizedRadpooStatePayload } from '../types/radpoo';
 import { toPersianDigits } from '../data/fleetData';
 
 interface AppHeaderProps {
   currentScreen: ScreenId;
-  onNavigate: (screen: ScreenId, options?: { vehicleId?: string }) => void;
+  onNavigate: (screen: ScreenId, options?: { vehicleId?: string; navId?: string }) => void;
   selectedOrg: string;
   onChangeOrg: (org: string) => void;
   selectedFleetScope: string;
@@ -27,6 +28,7 @@ interface AppHeaderProps {
   onOpenHelp: () => void;
   onOpenAbout: () => void;
   lastRefreshTime: string;
+  radpooState?: SanitizedRadpooStatePayload | null;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
@@ -41,6 +43,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenHelp,
   onOpenAbout,
   lastRefreshTime,
+  radpooState,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -101,6 +104,28 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     )
     .slice(0, 2);
 
+  const totalFleetCount = radpooState?.fleetCount ?? vehicles.length;
+  const activeCount = vehicles.filter((v) => v.status !== 'offline' && v.status !== 'unknown').length;
+  const truckCount = vehicles.filter((v) => v.vehicleType === 'truck').length;
+  const sedanCount = vehicles.filter((v) => v.vehicleType === 'sedan').length;
+
+  const connStatus = (() => {
+    const mode = radpooState?.connectionMode;
+    if (mode === 'live_direct') {
+      return { label: 'RADPOO مستقیم', dot: 'bg-success', title: 'اتصال مستقیم سمت سرور به api.radpoo.com' };
+    }
+    if (mode === 'live_gateway') {
+      return { label: 'دروازه مجاز', dot: 'bg-success', title: 'اتصال از طریق دروازه مجاز RADPOO' };
+    }
+    if (mode === 'imported_snapshot') {
+      return { label: 'اسنپ‌شات تاریخی', dot: 'bg-warning', title: 'داده تاریخی غیرزنده بارگذاری‌شده از JSON مجاز' };
+    }
+    if (mode === 'connectivity_error') {
+      return { label: 'خطای اتصال RADPOO', dot: 'bg-critical', title: radpooState?.lastError || 'خطا در ارتباط با سرور RADPOO' };
+    }
+    return { label: 'پیکربندی‌نشده', dot: 'bg-offline', title: 'RADPOO_API_KEY در سرور تنظیم نشده یا اسنپ‌شات بارگذاری نشده است' };
+  })();
+
   const activeAlertsCount = alerts.filter((a) => a.status !== 'بررسی‌شده').length;
 
   return (
@@ -154,7 +179,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           </select>
         </div>
 
-        {/* Fleet Selector */}
+        {/* Fleet Selector (dynamic count from actual inventory) */}
         <div className="hidden lg:flex items-center gap-xs bg-primary-dark px-sm h-[30px] rounded-sm border border-primary-action/40 shrink-0">
           <Truck className="w-[14px] h-[14px] text-primary-light shrink-0" aria-hidden="true" />
           <select
@@ -164,16 +189,16 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             className="bg-transparent border-0 text-on-primary font-label text-label-md py-0 pr-0 pl-sm focus:outline-none cursor-pointer"
           >
             <option value="all" className="text-text-primary bg-surface">
-              تمام ناوگان (۳۰۰)
-            </option>
-            <option value="owned" className="text-text-primary bg-surface">
-              ناوگان ملکی (۳۰)
-            </option>
-            <option value="contractors" className="text-text-primary bg-surface">
-              پیمانکاران (۲۷۰)
+              کل ناوگان مجاز ({toPersianDigits(totalFleetCount)})
             </option>
             <option value="operational" className="text-text-primary bg-surface">
-              ناوگان عملیاتی (۲۳۸)
+              دارای داده فعال ({toPersianDigits(activeCount)})
+            </option>
+            <option value="trucks" className="text-text-primary bg-surface">
+              کشنده‌ها ({toPersianDigits(truckCount)})
+            </option>
+            <option value="sedans" className="text-text-primary bg-surface">
+              سواری‌ها ({toPersianDigits(sedanCount)})
             </option>
           </select>
         </div>
@@ -290,17 +315,19 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
       {/* Left side (RTL End): Timestamp, Live Status, Notifications, Messages, Fullscreen, Help, User */}
       <div className="flex items-center gap-sm shrink-0">
-        <div
-          className="hidden sm:flex items-center gap-xs px-sm h-7 rounded-sm bg-primary-dark border border-primary-action/40 whitespace-nowrap"
-          title="وضعیت ارتباط زنده SignalR"
+        <button
+          type="button"
+          onClick={() => onNavigate('radpoo', { navId: 'mod:radpoo' })}
+          className="hidden sm:flex items-center gap-xs px-sm h-7 rounded-sm bg-primary-dark border border-primary-action/40 hover:border-primary-light/60 whitespace-nowrap cursor-pointer"
+          title={connStatus.title}
         >
-          <span className="w-2 h-2 rounded-full bg-success" aria-hidden="true" />
-          <span className="font-label text-label-sm text-on-primary">متصل</span>
+          <span className={`w-2 h-2 rounded-full ${connStatus.dot}`} aria-hidden="true" />
+          <span className="font-label text-label-sm text-on-primary">{connStatus.label}</span>
           <span className="hidden xl:inline text-primary-light/50">|</span>
           <span dir="ltr" className="hidden xl:inline font-code text-code-xs text-primary-light tabular-nums">
-            {lastRefreshTime}
+            {lastRefreshTime || '—'}
           </span>
-        </div>
+        </button>
 
         {/* Notifications */}
         <div ref={notifRef} className="relative">
@@ -377,27 +404,35 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <Mail className="w-[17px] h-[17px]" aria-hidden="true" />
           </button>
           {messagesOpen && (
-            <div className="absolute left-0 top-10 w-[290px] bg-surface text-text-primary border border-border-standard rounded-sm shadow-md z-50">
-              <div className="px-sm py-xs bg-surface-secondary border-b border-border-divider font-headline text-headline-sm">
-                پیام‌های عملیاتی شیفت
+            <div className="absolute left-0 top-10 w-[300px] bg-surface text-text-primary border border-border-standard rounded-sm shadow-md z-50">
+              <div className="px-sm py-xs bg-surface-secondary border-b border-border-divider flex items-center justify-between">
+                <span className="font-headline text-headline-sm">گزارش وضعیت اتصال RADPOO</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMessagesOpen(false);
+                    onNavigate('radpoo', { navId: 'mod:radpoo' });
+                  }}
+                  className="font-label text-label-sm text-primary-action hover:underline cursor-pointer"
+                >
+                  مرکز RADPOO
+                </button>
               </div>
               <div className="divide-y divide-border-divider">
                 <div className="p-sm">
-                  <div className="font-label text-label-md">واحد برنامه‌ریزی ترمینال</div>
+                  <div className="font-label text-label-md">منبع داده فعال: {connStatus.label}</div>
                   <div className="font-body text-label-sm text-text-secondary mt-[2px]">
-                    اولویت تخلیه ردیف ۴ کشتی کانتینری به محوطه C منتقل شد.
+                    {radpooState?.dataSourceLabel || 'در انتظار همگام‌سازی سمت سرور'}
                   </div>
                   <div dir="ltr" className="font-code text-[10px] text-text-muted mt-xs">
-                    14:05
+                    ناوگان: {totalFleetCount} · مختصات معتبر: {radpooState?.validLocationCount ?? 0}
                   </div>
                 </div>
                 <div className="p-sm">
-                  <div className="font-label text-label-md">تعمیرگاه مرکزی</div>
+                  <div className="font-label text-label-md">تاریخچه مسیر (OBJECT_GET_MESSAGES)</div>
                   <div className="font-body text-label-sm text-text-secondary mt-[2px]">
-                    تعمیر بوستر ترمز TRUCK 5994 تا ساعت ۱۶:۰۰ تکمیل می‌شود.
-                  </div>
-                  <div dir="ltr" className="font-code text-[10px] text-text-muted mt-xs">
-                    13:20
+                    {radpooState?.historyStatus.lastMessage ||
+                      'بررسی پنجره ساعتی تاریخچه برای تایید فعال‌سازی KPIها در مرکز RADPOO قابل انجام است.'}
                   </div>
                 </div>
               </div>
@@ -490,11 +525,31 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 type="button"
                 onClick={() => {
                   setUserMenuOpen(false);
+                  onNavigate('reports');
+                }}
+                className="w-full text-right px-sm py-xs hover:bg-surface-hover font-body text-body-md cursor-pointer"
+              >
+                گزارش تردد و خروجی اکسل
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUserMenuOpen(false);
                   onNavigate('executive');
                 }}
                 className="w-full text-right px-sm py-xs hover:bg-surface-hover font-body text-body-md cursor-pointer"
               >
                 داشبورد مدیریتی
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  onNavigate('radpoo', { navId: 'mod:radpoo' });
+                }}
+                className="w-full text-right px-sm py-xs hover:bg-surface-hover font-body text-body-md cursor-pointer"
+              >
+                اتصال و پایش RADPOO
               </button>
               <button
                 type="button"

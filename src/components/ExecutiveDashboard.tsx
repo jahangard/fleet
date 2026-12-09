@@ -25,8 +25,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
-  CONTRACTOR_GROUPS,
-  exportRowsToCsv,
   formatPersianNumber,
   TERMINAL_ZONES,
   toPersianDigits,
@@ -39,6 +37,8 @@ import {
   Vehicle,
   VehicleStatus,
 } from '../types/fleet';
+import type { SanitizedRadpooStatePayload } from '../types/radpoo';
+import { exportWorkbookToExcel } from '../utils/excelExport';
 
 interface ExecutiveDashboardProps {
   subView: ExecutiveSubView;
@@ -57,6 +57,7 @@ interface ExecutiveDashboardProps {
   ) => void;
   onRefresh: () => void;
   onNotify: (msg: string) => void;
+  radpooState?: SanitizedRadpooStatePayload | null;
 }
 
 const SUBVIEW_TITLES: Record<ExecutiveSubView, string> = {
@@ -89,10 +90,10 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   onNavigate,
   onRefresh,
   onNotify,
+  radpooState,
 }) => {
   const [showFilters, setShowFilters] = useState(false);
   const [showColumnsMenu, setShowColumnsMenu] = useState(false);
-  const [hoveredTrendIdx, setHoveredTrendIdx] = useState<number | null>(null);
   const [filters, setFilters] = useState<DashboardFilters>({
     timeRange: 'today',
     contractorId: 'all',
@@ -113,64 +114,100 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
     action: true,
   });
 
-  // Dynamic KPI scaling based on top fleetScope and contractor filter
-  const scaleFactor = useMemo(() => {
-    let factor = 1;
-    if (fleetScope === 'owned') factor = 30 / 300;
-    else if (fleetScope === 'contractors') factor = 270 / 300;
-    else if (fleetScope === 'operational') factor = 238 / 300;
+  const scopedVehicles = useMemo(() => {
+    return vehicles.filter((v) => {
+      if (fleetScope === 'operational' && (v.status === 'offline' || v.status === 'unknown')) {
+        return false;
+      }
+      if (fleetScope === 'trucks' && v.vehicleType !== 'truck') return false;
+      if (fleetScope === 'sedans' && v.vehicleType !== 'sedan') return false;
+      if (filters.contractorId !== 'all' && v.contractorId !== filters.contractorId) {
+        return false;
+      }
+      if (filters.zoneId !== 'all' && v.currentZoneId !== filters.zoneId) {
+        return false;
+      }
+      return true;
+    });
+  }, [vehicles, fleetScope, filters.contractorId, filters.zoneId]);
 
-    if (filters.contractorId !== 'all') {
-      const grp = CONTRACTOR_GROUPS.find((c) => c.id === filters.contractorId);
-      if (grp) factor = grp.totalCount / 300;
+  const dynamicStats = useMemo(() => {
+    const total = scopedVehicles.length;
+    const moving = scopedVehicles.filter((v) => v.status === 'moving').length;
+    const stopped = scopedVehicles.filter((v) => v.status === 'stopped').length;
+    const idling = scopedVehicles.filter((v) => v.status === 'idling').length;
+    const offline = scopedVehicles.filter((v) => v.status === 'offline').length;
+    const unknown = scopedVehicles.filter((v) => v.status === 'unknown').length;
+    const located = scopedVehicles.filter((v) => v.lat !== null && v.lng !== null).length;
+    const ready = scopedVehicles.filter((v) => v.technicalReadiness === 'آماده‌به‌کار').length;
+    const trucks = scopedVehicles.filter((v) => v.vehicleType === 'truck').length;
+    const sedans = scopedVehicles.filter((v) => v.vehicleType === 'sedan').length;
+    const readyPct = total > 0 ? Math.round((ready / total) * 100) : 0;
+
+    const schedules = radpooState?.maintenanceSchedules ?? [];
+    const overduePm = schedules.filter((s) => s.status === 'سررسید گذشته').length;
+    const dueSoonPm = schedules.filter((s) => s.status === 'نزدیک سررسید').length;
+    const totalPmCost = schedules.reduce((acc, s) => acc + (s.costToman ?? 0), 0);
+
+    return {
+      total,
+      moving,
+      stopped,
+      idling,
+      offline,
+      unknown,
+      located,
+      ready,
+      readyPct,
+      trucks,
+      sedans,
+      overduePm,
+      dueSoonPm,
+      totalPmCost,
+      pmCount: schedules.length,
+    };
+  }, [scopedVehicles, radpooState]);
+
+  const dynamicGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      { id: string; name: string; totalCount: number; movingCount: number; readyCount: number }
+    >();
+    for (const v of scopedVehicles) {
+      let g = map.get(v.contractorId);
+      if (!g) {
+        g = {
+          id: v.contractorId,
+          name: v.contractorName,
+          totalCount: 0,
+          movingCount: 0,
+          readyCount: 0,
+        };
+        map.set(v.contractorId, g);
+      }
+      g.totalCount += 1;
+      if (v.status === 'moving') g.movingCount += 1;
+      if (v.technicalReadiness === 'آماده‌به‌کار') g.readyCount += 1;
     }
-    if (filters.timeRange === '7d') factor *= 6.8;
-    if (filters.timeRange === 'month') factor *= 27.5;
-    return factor;
-  }, [fleetScope, filters.contractorId, filters.timeRange]);
-
-  const fleetCountScale = useMemo(() => {
-    if (filters.contractorId !== 'all') {
-      const grp = CONTRACTOR_GROUPS.find((c) => c.id === filters.contractorId);
-      return grp ? grp.totalCount : 300;
-    }
-    if (fleetScope === 'owned') return 30;
-    if (fleetScope === 'contractors') return 270;
-    if (fleetScope === 'operational') return 238;
-    return 300;
-  }, [fleetScope, filters.contractorId]);
-
-  const allocatedCount = Math.round((fleetCountScale * 238) / 300);
-  const readyCount = Math.round((fleetCountScale * 276) / 300);
-  const fuelConsumption = Math.round(4850 * scaleFactor);
-  const idleHours = Math.round(128 * scaleFactor);
-  const containerActual = Math.round(1842 * scaleFactor);
-  const containerPlan = Math.round(2000 * scaleFactor);
+    return Array.from(map.values()).map((g) => ({
+      ...g,
+      compliancePct: g.totalCount > 0 ? Math.round((g.readyCount / g.totalCount) * 100) : 0,
+    }));
+  }, [scopedVehicles]);
 
   const filteredAlerts = useMemo(() => {
     return alerts.filter((a) => {
-      if (filters.contractorId !== 'all') {
-        const grp = CONTRACTOR_GROUPS.find((c) => c.id === filters.contractorId);
-        if (grp && a.contractorName !== grp.name && a.contractorName !== 'کل ناوگان') {
-          return false;
-        }
-      }
       if (filters.zoneId !== 'all') {
         const z = TERMINAL_ZONES.find((zn) => zn.id === filters.zoneId);
         if (z && a.zoneName !== z.name) return false;
       }
       return true;
     });
-  }, [alerts, filters.contractorId, filters.zoneId]);
-
-  const filteredContractors = useMemo(() => {
-    if (filters.contractorId === 'all') return CONTRACTOR_GROUPS;
-    return CONTRACTOR_GROUPS.filter((c) => c.id === filters.contractorId);
-  }, [filters.contractorId]);
+  }, [alerts, filters.zoneId]);
 
   const handleExportCsv = () => {
-    const headers = ['اولویت', 'موضوع', 'واحد مسئول', 'خودرو یا پیمانکار', 'اثر احتمالی', 'زمان شناسایی', 'وضعیت'];
-    const rows = filteredAlerts.slice(0, 6).map((a) => [
+    const alertHeaders = ['اولویت', 'موضوع', 'واحد مسئول', 'خودرو', 'اثر احتمالی', 'زمان شناسایی', 'وضعیت'];
+    const alertRows = filteredAlerts.map((a) => [
       a.severityLabel,
       a.title,
       a.unit,
@@ -179,8 +216,18 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       a.time,
       a.status,
     ]);
-    exportRowsToCsv('nexora-executive-report.csv', headers, rows);
-    onNotify('فایل گزارش اکسل (CSV) آماده و دانلود شد.');
+    const fleetHeaders = ['گروه ناوگان', 'تعداد کل', 'در حال حرکت', 'نرخ آمادگی (٪)'];
+    const fleetRows = dynamicGroups.map((g) => [
+      g.name,
+      g.totalCount,
+      g.movingCount,
+      g.compliancePct,
+    ]);
+    exportWorkbookToExcel('nexora-executive-report.xlsx', [
+      { sheetName: 'هشدارها و رویدادها', headers: alertHeaders, rows: alertRows },
+      { sheetName: 'خلاصه گروه‌های ناوگان', headers: fleetHeaders, rows: fleetRows },
+    ]);
+    onNotify('فایل اکسل (.xlsx) گزارش مدیریتی دانلود شد.');
   };
 
   const handleSaveView = () => {
@@ -360,7 +407,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
 
           <div className="min-w-[150px]">
             <label className="block font-label text-label-sm text-text-secondary mb-xs">
-              پیمانکار
+              گروه ناوگان
             </label>
             <select
               value={filters.contractorId}
@@ -369,13 +416,12 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               }
               className="w-full h-[26px] px-sm py-0 rounded-sm border border-border-input bg-surface text-text-primary font-body text-body-md focus:border-border-focus focus:outline-none"
             >
-              <option value="all">همه پیمانکاران</option>
-              <option value="jediyat">جدیت کار بندر (۴۵)</option>
-              <option value="peyvand">پیوند نیرو (۹۰)</option>
-              <option value="ofogh">افق چکاد (۸۰)</option>
-              <option value="sina">سینا (۶۰)</option>
-              <option value="nemooneh">پیمانکار نمونه (۴۰)</option>
-              <option value="owned">ناوگان ملکی (۳۰)</option>
+              <option value="all">همه گروه‌ها ({toPersianDigits(vehicles.length)})</option>
+              {dynamicGroups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name} ({toPersianDigits(g.totalCount)})
+                </option>
+              ))}
             </select>
           </div>
 
@@ -466,17 +512,17 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               className="text-right block bg-surface border border-border-standard rounded-sm p-md hover:border-border-focus hover:bg-surface-hover transition-colors cursor-pointer"
             >
               <div className="flex items-center justify-between mb-xs">
-                <span className="font-label text-label-md text-text-secondary">کل ناوگان اسکله</span>
+                <span className="font-label text-label-md text-text-secondary">کل ناوگان مجاز RADPOO</span>
                 <Truck className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
               </div>
               <div className="flex items-baseline gap-xs">
                 <span className="font-kpi text-kpi-value text-text-primary tabular-nums">
-                  {formatPersianNumber(fleetCountScale)}
+                  {formatPersianNumber(dynamicStats.total)}
                 </span>
                 <span className="font-label text-label-sm text-text-secondary">دستگاه</span>
               </div>
               <div className="mt-xs font-label text-label-sm text-text-secondary">
-                ۲۷۰ پیمانکار • ۳۰ ملکی
+                {toPersianDigits(dynamicStats.trucks)} کشنده • {toPersianDigits(dynamicStats.sedans)} سواری
               </div>
             </button>
 
@@ -487,24 +533,26 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             >
               <div className="flex items-center justify-between mb-xs">
                 <span className="font-label text-label-md text-text-secondary">
-                  تخصیص‌یافته به عملیات
+                  دارای مختصات GPS معتبر
                 </span>
                 <ClipboardCheck className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
               </div>
               <div className="flex items-baseline gap-xs">
                 <span className="font-kpi text-kpi-value text-text-primary tabular-nums">
-                  {formatPersianNumber(allocatedCount)}
+                  {formatPersianNumber(dynamicStats.located)}
                 </span>
-                <span className="font-label text-label-sm text-text-secondary">دستگاه (۷۹.۳٪)</span>
+                <span className="font-label text-label-sm text-text-secondary">
+                  دستگاه ({toPersianDigits(dynamicStats.moving)} در حرکت)
+                </span>
               </div>
-              <div className="mt-xs font-label text-label-sm text-success">
-                +۴ دستگاه نسبت به دیروز
+              <div className="mt-xs font-label text-label-sm text-text-secondary">
+                منبع: {radpooState?.dataSourceLabel ?? 'RADPOO'}
               </div>
             </button>
 
             <button
               type="button"
-              onClick={() => onNavigate('vehicle360', { vehicleId: 'HOVA 5841' })}
+              onClick={() => onNavigate('radpoo', { navId: 'mod:radpoo' })}
               className="text-right block bg-surface border border-border-standard rounded-sm p-md hover:border-border-focus hover:bg-surface-hover transition-colors cursor-pointer"
             >
               <div className="flex items-center justify-between mb-xs">
@@ -512,13 +560,15 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <ShieldCheck className="w-[16px] h-[16px] text-success" aria-hidden="true" />
               </div>
               <div className="flex items-baseline gap-xs">
-                <span className="font-kpi text-kpi-value text-text-primary tabular-nums">۹۲٪</span>
+                <span className="font-kpi text-kpi-value text-text-primary tabular-nums">
+                  {toPersianDigits(dynamicStats.readyPct)}٪
+                </span>
                 <span className="font-label text-label-sm text-text-secondary">
-                  {formatPersianNumber(readyCount)} آماده‌به‌کار
+                  {formatPersianNumber(dynamicStats.ready)} آماده‌به‌کار
                 </span>
               </div>
               <div className="mt-xs font-label text-label-sm text-text-secondary">
-                تحقق برنامه: ۹۲.۱٪
+                برنامه‌های PM ثبت‌شده: {toPersianDigits(dynamicStats.pmCount)}
               </div>
             </button>
 
@@ -528,7 +578,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               className="text-right block bg-surface border border-border-standard rounded-sm p-md hover:border-border-focus hover:bg-surface-hover transition-colors cursor-pointer"
             >
               <div className="flex items-center justify-between mb-xs">
-                <span className="font-label text-label-md text-text-secondary">هشدارهای بحرانی</span>
+                <span className="font-label text-label-md text-text-secondary">هشدارهای واقعی فعال</span>
                 <AlertCircle className="w-[16px] h-[16px] text-critical" aria-hidden="true" />
               </div>
               <div className="flex items-baseline gap-xs">
@@ -548,41 +598,51 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <>
             <div className="bg-surface border border-border-standard rounded-sm p-md">
               <div className="flex items-center justify-between mb-xs">
-                <span className="font-label text-label-md text-text-secondary">بهره‌وری زمانی</span>
+                <span className="font-label text-label-md text-text-secondary">داده‌های تاریخی (KPI)</span>
                 <Clock className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
               </div>
-              <div className="font-kpi text-kpi-value text-text-primary tabular-nums">۷۴.۸٪</div>
-              <div className="mt-xs font-label text-label-sm text-success">+۲.۱٪ نسبت به دیروز</div>
+              <div className="font-kpi text-kpi-value text-text-primary">
+                {radpooState?.historyStatus.kpisEnabled ? 'فعال' : 'غیرفعال'}
+              </div>
+              <div className="mt-xs font-label text-label-sm text-text-secondary">
+                {radpooState?.historyStatus.lastMessage ?? 'نیازمند آزمایش OBJECT_GET_MESSAGES'}
+              </div>
             </div>
             <div className="bg-surface border border-border-standard rounded-sm p-md">
               <div className="flex items-center justify-between mb-xs">
-                <span className="font-label text-label-md text-text-secondary">جابه‌جایی کانتینر</span>
+                <span className="font-label text-label-md text-text-secondary">دستگاه‌های در حرکت</span>
                 <CheckCircle2 className="w-[16px] h-[16px] text-success" aria-hidden="true" />
               </div>
               <div className="font-kpi text-kpi-value text-text-primary tabular-nums">
-                {formatPersianNumber(containerActual)}
+                {formatPersianNumber(dynamicStats.moving)}
               </div>
               <div className="mt-xs font-label text-label-sm text-text-secondary">
-                از {formatPersianNumber(containerPlan)} برنامه (۹۲.۱٪)
+                از {formatPersianNumber(dynamicStats.total)} خودرو
               </div>
             </div>
             <div className="bg-surface border border-border-standard rounded-sm p-md">
               <div className="flex items-center justify-between mb-xs">
-                <span className="font-label text-label-md text-text-secondary">کارکرد غیرمولد</span>
+                <span className="font-label text-label-md text-text-secondary">متوقف / درجا</span>
                 <Hourglass className="w-[16px] h-[16px] text-idling" aria-hidden="true" />
               </div>
               <div className="font-kpi text-kpi-value text-text-primary tabular-nums">
-                {formatPersianNumber(idleHours)} ساعت
+                {formatPersianNumber(dynamicStats.stopped + dynamicStats.idling)} دستگاه
               </div>
-              <div className="mt-xs font-label text-label-sm text-on-idling-container">۱۴.۰٪ کل زمان شیفت</div>
+              <div className="mt-xs font-label text-label-sm text-on-idling-container">
+                {toPersianDigits(dynamicStats.idling)} سوئیچ باز بدون حرکت
+              </div>
             </div>
             <div className="bg-surface border border-border-standard rounded-sm p-md">
               <div className="flex items-center justify-between mb-xs">
-                <span className="font-label text-label-md text-text-secondary">ناوگان پیمانکاران</span>
+                <span className="font-label text-label-md text-text-secondary">دسته‌بندی ناوگان</span>
                 <Handshake className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
               </div>
-              <div className="font-kpi text-kpi-value text-text-primary tabular-nums">۲۷۰ دستگاه</div>
-              <div className="mt-xs font-label text-label-sm text-text-secondary">۴ شرکت فعال</div>
+              <div className="font-kpi text-kpi-value text-text-primary tabular-nums">
+                {toPersianDigits(dynamicGroups.length)} گروه
+              </div>
+              <div className="mt-xs font-label text-label-sm text-text-secondary">
+                محاسبه‌شده از فهرست زنده
+              </div>
             </div>
           </>
         )}
@@ -591,45 +651,57 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <>
             <div className="bg-surface border border-border-standard rounded-sm p-md">
               <div className="flex items-center justify-between mb-xs">
-                <span className="font-label text-label-md text-text-secondary">هزینه عملیاتی ماه</span>
+                <span className="font-label text-label-md text-text-secondary">هزینه نگهداری ثبت‌شده</span>
                 <Wallet className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
               </div>
-              <div className="font-kpi text-kpi-value text-text-primary tabular-nums">۸.۴ م.ت</div>
-              <div className="mt-xs font-label text-label-sm text-text-secondary">۷۸۰ م.ت غیرمولد</div>
+              <div className="font-kpi text-kpi-value text-text-primary tabular-nums">
+                {dynamicStats.totalPmCost > 0
+                  ? `${formatPersianNumber(dynamicStats.totalPmCost)} تومان`
+                  : '۰ تومان'}
+              </div>
+              <div className="mt-xs font-label text-label-sm text-text-secondary">
+                فقط هزینه‌های واقعی ثبت‌شده در PM
+              </div>
             </div>
             <div className="bg-surface border border-border-standard rounded-sm p-md">
               <div className="flex items-center justify-between mb-xs">
-                <span className="font-label text-label-md text-text-secondary">مصرف سوخت امروز</span>
-                <Fuel className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
+                <span className="font-label text-label-md text-text-secondary">مصرف سوخت (CANbus/FMS)</span>
+                <Fuel className="w-[16px] h-[16px] text-text-muted" aria-hidden="true" />
               </div>
-              <div className="font-kpi text-kpi-value text-text-primary tabular-nums">
-                {formatPersianNumber(fuelConsumption)} لیتر
+              <div className="font-kpi text-kpi-value text-text-muted">غیرفعال</div>
+              <div className="mt-xs font-label text-label-sm text-text-secondary">
+                عدم ارائه سنسور سوخت از RADPOO
               </div>
-              <div className="mt-xs font-label text-label-sm text-text-secondary">میانگین ۲۰.۴ لیتر/کشنده</div>
             </div>
             <div className="bg-surface border border-border-standard rounded-sm p-md">
               <div className="flex items-center justify-between mb-xs">
                 <span className="font-label text-label-md text-text-secondary">سرویس‌های معوق PM</span>
                 <Wrench className="w-[16px] h-[16px] text-warning" aria-hidden="true" />
               </div>
-              <div className="font-kpi text-kpi-value text-text-primary tabular-nums">۸ کشنده</div>
-              <div className="mt-xs font-label text-label-sm text-on-warning-container">۲۴ مورد در آستانه سررسید</div>
+              <div className="font-kpi text-kpi-value text-text-primary tabular-nums">
+                {toPersianDigits(dynamicStats.overduePm)} مورد
+              </div>
+              <div className="mt-xs font-label text-label-sm text-on-warning-container">
+                {toPersianDigits(dynamicStats.dueSoonPm)} مورد نزدیک سررسید
+              </div>
             </div>
             <div className="bg-surface border border-border-standard rounded-sm p-md">
               <div className="flex items-center justify-between mb-xs">
-                <span className="font-label text-label-md text-text-secondary">هشدارهای ایمنی</span>
+                <span className="font-label text-label-md text-text-secondary">هشدارهای ایمنی و سلامت</span>
                 <AlertCircle className="w-[16px] h-[16px] text-critical" aria-hidden="true" />
               </div>
               <div className="font-kpi text-kpi-value text-critical tabular-nums">
                 {toPersianDigits(filteredAlerts.length)} مورد
               </div>
-              <div className="mt-xs font-label text-label-sm text-text-secondary">نیازمند پیگیری واحد نت و ایمنی</div>
+              <div className="mt-xs font-label text-label-sm text-text-secondary">
+                برگرفته از قوانین تاییدشده RADPOO
+              </div>
             </div>
           </>
         )}
       </section>
 
-      {/* ROW 1: Operational Performance Trend (8/12) + Fleet Movement Status Donut (4/12) */}
+      {/* ROW 1: History / Telemetry Status (8/12) + Real Fleet Movement Status Donut (4/12) */}
       {showRow1 && (
       <div className="grid grid-cols-12 gap-md">
         <article className="col-span-12 lg:col-span-8 bg-surface border border-border-standard rounded-sm overflow-hidden">
@@ -637,78 +709,43 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <div className="flex items-center gap-toolbar">
               <TrendingUp className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
               <h2 className="font-headline text-headline-sm text-text-primary">
-                روند عملکرد عملیات و بهره‌وری ساعتی
+                پایش و وضعیت همگام‌سازی ناوگان RADPOO
               </h2>
             </div>
-            <div className="flex items-center gap-md font-label text-label-sm text-text-secondary">
-              <span className="flex items-center gap-xs">
-                <span className="w-2.5 h-[2px] bg-primary-action inline-block" />
-                تحقق واقعی (٪)
-              </span>
-              <span className="flex items-center gap-xs">
-                <span className="w-2.5 h-[2px] bg-success inline-block" />
-                بهره‌وری زمانی (٪)
-              </span>
-            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('radpoo', { navId: 'mod:radpoo' })}
+              className="font-label text-label-sm text-primary-action hover:underline cursor-pointer"
+            >
+              مدیریت اتصال RADPOO ←
+            </button>
           </header>
-          <div className="p-widget relative">
-            <svg viewBox="0 0 680 180" className="w-full h-[180px]" role="img" aria-label="نمودار روند عملکرد عملیات">
-              <g stroke="#E8EBEF" strokeWidth="1">
-                <line x1="40" y1="20" x2="660" y2="20" />
-                <line x1="40" y1="55" x2="660" y2="55" />
-                <line x1="40" y1="90" x2="660" y2="90" />
-                <line x1="40" y1="125" x2="660" y2="125" />
-                <line x1="40" y1="155" x2="660" y2="155" />
-              </g>
-              <g fill="#556270" fontFamily="Fira Sans" fontSize="10" textAnchor="end">
-                <text x="34" y="24">100%</text>
-                <text x="34" y="59">80%</text>
-                <text x="34" y="94">60%</text>
-                <text x="34" y="129">40%</text>
-              </g>
-              <line x1="40" y1="46" x2="660" y2="46" stroke="#8B95A1" strokeWidth="1" strokeDasharray="4 3" />
-              <polyline
-                fill="none"
-                stroke="#326A8C"
-                strokeWidth="2.2"
-                points={TREND_POINTS.map((p) => `${p.x},${p.y1}`).join(' ')}
-              />
-              <polyline
-                fill="none"
-                stroke="#2E7D32"
-                strokeWidth="2"
-                points={TREND_POINTS.map((p) => `${p.x},${p.y2}`).join(' ')}
-              />
-              {TREND_POINTS.map((p, idx) => (
-                <g
-                  key={p.time}
-                  onMouseEnter={() => setHoveredTrendIdx(idx)}
-                  onMouseLeave={() => setHoveredTrendIdx(null)}
-                  className="cursor-pointer"
-                >
-                  <line
-                    x1={p.x}
-                    y1="20"
-                    x2={p.x}
-                    y2="155"
-                    stroke={hoveredTrendIdx === idx ? '#7297B4' : 'transparent'}
-                    strokeDasharray="2 2"
-                  />
-                  <circle cx={p.x} cy={p.y1} r={hoveredTrendIdx === idx ? 4.5 : 3} fill="#326A8C" />
-                  <circle cx={p.x} cy={p.y2} r={hoveredTrendIdx === idx ? 4 : 2.5} fill="#2E7D32" />
-                  <text x={p.x} y="172" fill="#556270" fontFamily="Fira Sans" fontSize="10" textAnchor="middle">
-                    {p.time}
-                  </text>
-                </g>
-              ))}
-            </svg>
-            {hoveredTrendIdx !== null && (
-              <div className="absolute top-3 left-6 bg-primary-dark text-on-primary px-sm py-xs rounded-sm text-label-sm shadow-sm flex items-center gap-sm tabular-nums">
-                <span dir="ltr" className="font-code">{TREND_POINTS[hoveredTrendIdx].time}</span>
-                <span>تحقق: {toPersianDigits(TREND_POINTS[hoveredTrendIdx].actual)}٪</span>
-                <span>بهره‌وری: {toPersianDigits(TREND_POINTS[hoveredTrendIdx].util)}٪</span>
+          <div className="p-widget space-y-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-sm">
+              <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
+                <div className="font-label text-label-sm text-text-secondary">وضعیت اتصال سرور</div>
+                <div className="font-headline text-headline-sm text-primary mt-xs">
+                  {radpooState?.dataSourceLabel ?? 'پیکربندی‌نشده'}
+                </div>
               </div>
-            )}
+              <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
+                <div className="font-label text-label-sm text-text-secondary">پارامترهای کشف‌شده</div>
+                <div className="font-headline text-headline-sm text-text-primary mt-xs tabular-nums">
+                  {toPersianDigits(radpooState?.parameters.length ?? 28)} پارامتر
+                </div>
+              </div>
+              <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
+                <div className="font-label text-label-sm text-text-secondary">پایش تاریخچه پیام‌ها</div>
+                <div className="font-headline text-headline-sm text-text-primary mt-xs">
+                  {radpooState?.historyStatus.kpisEnabled ? 'دارای رکورد' : 'غیرفعال / بدون رکورد'}
+                </div>
+              </div>
+            </div>
+            <div className="p-sm border border-border-divider rounded-sm bg-surface-app font-body text-body-md text-text-secondary">
+              {!radpooState?.historyStatus.kpisEnabled
+                ? 'نمودار روند ساعتی تاریخی تا زمان دریافت و تایید داده‌های OBJECT_GET_MESSAGES از RADPOO غیرفعال نگه داشته شده است تا از نمایش آمار ساختگی جلوگیری شود.'
+                : 'تاریخچه پیام‌های ردیاب تایید شده است و گزارش‌های تحلیلی بر اساس داده‌های ثبت‌شده در دسترس قرار دارند.'}
+            </div>
           </div>
         </article>
 
@@ -718,7 +755,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <div className="flex items-center gap-toolbar">
               <PieChart className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
               <h2 className="font-headline text-headline-sm text-text-primary">
-                وضعیت حرکتی ناوگان ({formatPersianNumber(fleetCountScale)})
+                وضعیت حرکتی ناوگان ({formatPersianNumber(dynamicStats.total)})
               </h2>
             </div>
             <button
@@ -730,27 +767,57 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             </button>
           </header>
           <div className="p-widget flex items-center gap-md">
-            <svg width="136" height="136" viewBox="0 0 120 120" className="shrink-0" role="img" aria-label="نمودار وضعیت حرکتی ۳۰۰ کشنده">
-              <circle cx="60" cy="60" r="42" fill="none" stroke="#EDF0F3" strokeWidth="16" />
-              <circle cx="60" cy="60" r="42" fill="none" stroke="#2E7D32" strokeWidth="16" strokeDasharray="163.6 263.89" transform="rotate(-90 60 60)" />
-              <circle cx="60" cy="60" r="42" fill="none" stroke="#B7791F" strokeWidth="16" strokeDasharray="56.3 263.89" strokeDashoffset="-163.6" transform="rotate(-90 60 60)" />
-              <circle cx="60" cy="60" r="42" fill="none" stroke="#7955A8" strokeWidth="16" strokeDasharray="24.6 263.89" strokeDashoffset="-219.9" transform="rotate(-90 60 60)" />
-              <circle cx="60" cy="60" r="42" fill="none" stroke="#7D8791" strokeWidth="16" strokeDasharray="12.3 263.89" strokeDashoffset="-244.5" transform="rotate(-90 60 60)" />
-              <circle cx="60" cy="60" r="42" fill="none" stroke="#9CA3AF" strokeWidth="16" strokeDasharray="7.1 263.89" strokeDashoffset="-256.8" transform="rotate(-90 60 60)" />
-              <text x="60" y="57" textAnchor="middle" fill="#263442" fontFamily="Vazirmatn" fontSize="18" fontWeight="700">
-                {formatPersianNumber(fleetCountScale)}
-              </text>
-              <text x="60" y="72" textAnchor="middle" fill="#556270" fontFamily="Vazirmatn" fontSize="9">
-                کل کشنده‌ها
-              </text>
-            </svg>
+            {(() => {
+              const circ = 263.89;
+              const tot = Math.max(1, dynamicStats.total);
+              const segs = [
+                { val: dynamicStats.moving, color: '#2E7D32' },
+                { val: dynamicStats.stopped, color: '#B7791F' },
+                { val: dynamicStats.idling, color: '#7955A8' },
+                { val: dynamicStats.offline, color: '#7D8791' },
+                { val: dynamicStats.unknown, color: '#9CA3AF' },
+              ];
+              let offset = 0;
+              return (
+                <svg width="136" height="136" viewBox="0 0 120 120" className="shrink-0" role="img" aria-label="نمودار وضعیت حرکتی ناوگان">
+                  <circle cx="60" cy="60" r="42" fill="none" stroke="#EDF0F3" strokeWidth="16" />
+                  {dynamicStats.total > 0 &&
+                    segs.map((s, i) => {
+                      const len = (s.val / tot) * circ;
+                      const currentOffset = -offset;
+                      offset += len;
+                      if (len <= 0) return null;
+                      return (
+                        <circle
+                          key={i}
+                          cx="60"
+                          cy="60"
+                          r="42"
+                          fill="none"
+                          stroke={s.color}
+                          strokeWidth="16"
+                          strokeDasharray={`${len.toFixed(2)} ${circ}`}
+                          strokeDashoffset={currentOffset.toFixed(2)}
+                          transform="rotate(-90 60 60)"
+                        />
+                      );
+                    })}
+                  <text x="60" y="57" textAnchor="middle" fill="#263442" fontFamily="Vazirmatn" fontSize="18" fontWeight="700">
+                    {formatPersianNumber(dynamicStats.total)}
+                  </text>
+                  <text x="60" y="72" textAnchor="middle" fill="#556270" fontFamily="Vazirmatn" fontSize="9">
+                    کل ناوگان
+                  </text>
+                </svg>
+              );
+            })()}
             <div className="flex-1 space-y-xs font-body text-body-md">
               {[
-                { status: 'moving' as VehicleStatus, label: 'در حال حرکت', count: 186, color: 'bg-success' },
-                { status: 'stopped' as VehicleStatus, label: 'متوقف (خاموش)', count: 64, color: 'bg-warning' },
-                { status: 'idling' as VehicleStatus, label: 'کارکرد درجا', count: 28, color: 'bg-idling' },
-                { status: 'offline' as VehicleStatus, label: 'آفلاین', count: 14, color: 'bg-offline' },
-                { status: 'unknown' as VehicleStatus, label: 'بدون داده معتبر', count: 8, color: 'bg-unknown' },
+                { status: 'moving' as VehicleStatus, label: 'در حال حرکت', count: dynamicStats.moving, color: 'bg-success' },
+                { status: 'stopped' as VehicleStatus, label: 'متوقف', count: dynamicStats.stopped, color: 'bg-warning' },
+                { status: 'idling' as VehicleStatus, label: 'سوئیچ باز', count: dynamicStats.idling, color: 'bg-idling' },
+                { status: 'offline' as VehicleStatus, label: 'آفلاین / قطع ارتباط', count: dynamicStats.offline, color: 'bg-offline' },
+                { status: 'unknown' as VehicleStatus, label: 'بدون داده معتبر', count: dynamicStats.unknown, color: 'bg-unknown' },
               ].map((item) => (
                 <button
                   key={item.status}
@@ -763,7 +830,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     {item.label}
                   </span>
                   <span className="font-label text-label-md tabular-nums">
-                    {toPersianDigits(Math.round((item.count * fleetCountScale) / 300))}
+                    {toPersianDigits(item.count)}
                   </span>
                 </button>
               ))}
@@ -773,7 +840,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
       </div>
       )}
 
-      {/* ROW 2: Contractor Performance Comparison (6/12) + Actual vs Planned Container Movements (6/12) */}
+      {/* ROW 2: Dynamic Group Summary (6/12) + Electrical Health Matrix (6/12) */}
       {showRow2 && (
       <div className="grid grid-cols-12 gap-md">
         <article className="col-span-12 lg:col-span-6 bg-surface border border-border-standard rounded-sm overflow-hidden">
@@ -781,22 +848,20 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <div className="flex items-center gap-toolbar">
               <Handshake className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
               <h2 className="font-headline text-headline-sm text-text-primary">
-                مقایسه عملکرد پیمانکاران
+                وضعیت گروه‌های ناوگان و آمادگی
               </h2>
             </div>
             <span className="font-label text-label-sm text-text-secondary">
-              بر اساس تحقق برنامه و آمادگی فنی
+              محاسبه‌شده از فهرست واقعی
             </span>
           </header>
           <div className="p-widget space-y-sm">
-            {filteredContractors.map((c) => {
-              const barColor =
-                c.id === 'owned'
-                  ? 'bg-success'
-                  : c.compliancePct < 85
-                  ? 'bg-warning'
-                  : 'bg-primary-action';
-              return (
+            {dynamicGroups.length === 0 ? (
+              <div className="p-sm text-center text-label-sm text-text-muted">
+                گروهی از ناوگان همگام‌سازی نشده است.
+              </div>
+            ) : (
+              dynamicGroups.map((c) => (
                 <button
                   key={c.id}
                   type="button"
@@ -807,24 +872,19 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     <span>
                       {c.name} ({toPersianDigits(c.totalCount)} دستگاه)
                     </span>
-                    <span
-                      className={`font-label tabular-nums ${
-                        c.statusNote ? 'text-on-warning-container' : ''
-                      }`}
-                    >
-                      {toPersianDigits(c.compliancePct)}٪
-                      {c.statusNote ? ` (${c.statusNote})` : ''}
+                    <span className="font-label tabular-nums">
+                      آمادگی {toPersianDigits(c.compliancePct)}٪ • {toPersianDigits(c.movingCount)} در حرکت
                     </span>
                   </div>
                   <div className="h-2 bg-surface-table-header rounded-sm overflow-hidden">
                     <div
-                      className={`h-full ${barColor}`}
+                      className="h-full bg-primary-action"
                       style={{ width: `${c.compliancePct}%` }}
                     />
                   </div>
                 </button>
-              );
-            })}
+              ))
+            )}
           </div>
         </article>
 
@@ -833,45 +893,31 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <div className="flex items-center gap-toolbar">
               <BarChart3 className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
               <h2 className="font-headline text-headline-sm text-text-primary">
-                جابه‌جایی کانتینر: واقعی در برابر برنامه‌ریزی‌شده
+                پراکندگی در محدوده‌های اسکله شهید رجایی
               </h2>
             </div>
             <span className="font-label text-label-sm text-text-secondary tabular-nums">
-              {formatPersianNumber(containerActual)} از {formatPersianNumber(containerPlan)} (۹۲.۱٪)
+              {toPersianDigits(dynamicStats.located)} دستگاه دارای GPS
             </span>
           </header>
-          <div className="p-widget">
-            <svg viewBox="0 0 460 155" className="w-full h-[155px]" role="img" aria-label="نمودار مقایسه جابه‌جایی واقعی و برنامه‌ریزی‌شده">
-              <g stroke="#E8EBEF" strokeWidth="1">
-                <line x1="35" y1="20" x2="445" y2="20" />
-                <line x1="35" y1="55" x2="445" y2="55" />
-                <line x1="35" y1="90" x2="445" y2="90" />
-                <line x1="35" y1="125" x2="445" y2="125" />
-              </g>
-              <rect x="55" y="35" width="16" height="90" fill="#DCE1E6" rx="2" />
-              <rect x="73" y="42" width="16" height="83" fill="#326A8C" rx="2" />
-              <rect x="130" y="25" width="16" height="100" fill="#DCE1E6" rx="2" />
-              <rect x="148" y="30" width="16" height="95" fill="#326A8C" rx="2" />
-              <rect x="205" y="20" width="16" height="105" fill="#DCE1E6" rx="2" />
-              <rect x="223" y="28" width="16" height="97" fill="#326A8C" rx="2" />
-              <rect x="280" y="30" width="16" height="95" fill="#DCE1E6" rx="2" />
-              <rect x="298" y="38" width="16" height="87" fill="#326A8C" rx="2" />
-              <rect x="355" y="40" width="16" height="85" fill="#DCE1E6" rx="2" />
-              <rect x="373" y="50" width="16" height="75" fill="#326A8C" rx="2" />
-              <g fill="#556270" fontFamily="Vazirmatn" fontSize="10" textAnchor="middle">
-                <text x="72" y="142">۰۶-۰۸</text>
-                <text x="147" y="142">۰۸-۱۰</text>
-                <text x="222" y="142">۱۰-۱۲</text>
-                <text x="297" y="142">۱۲-۱۴</text>
-                <text x="372" y="142">۱۴-۱۴:۳۰</text>
-              </g>
-            </svg>
+          <div className="p-widget space-y-xs">
+            {TERMINAL_ZONES.map((z) => {
+              const zoneCount = scopedVehicles.filter((v) => v.currentZoneId === z.id).length;
+              return (
+                <div key={z.id} className="flex items-center justify-between text-body-md py-[2px] border-b border-border-divider/60 last:border-0">
+                  <span>{z.name}</span>
+                  <span className="font-code text-code-sm tabular-nums text-primary-action">
+                    {toPersianDigits(zoneCount)} خودرو
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </article>
       </div>
       )}
 
-      {/* ROW 3: Operational Zone Congestion Map (7/12) + Critical Operational Issues (5/12) */}
+      {/* ROW 3: Real Zone Occupancy + Active Alerts */}
       {showRow3 && (
       <div className="grid grid-cols-12 gap-md">
         <article className="col-span-12 lg:col-span-7 bg-surface border border-border-standard rounded-sm overflow-hidden">
@@ -879,7 +925,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <div className="flex items-center gap-toolbar">
               <MapIcon className="w-[16px] h-[16px] text-primary-action" aria-hidden="true" />
               <h2 className="font-headline text-headline-sm text-text-primary">
-                نقشه تراکم مناطق عملیاتی ترمینال
+                وضعیت محدوده‌های اسکله شهید رجایی
               </h2>
             </div>
             <button
@@ -890,62 +936,32 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               بازکردن مرکز کنترل زنده ←
             </button>
           </header>
-          <div className="p-widget">
-            <svg viewBox="0 0 600 185" className="w-full h-[185px] bg-surface-secondary border border-border-divider rounded-sm" role="img" aria-label="شماتیک تراکم مناطق ترمینال کانتینری">
-              <rect x="0" y="0" width="600" height="24" fill="#EAF2F7" />
-              <text x="300" y="16" textAnchor="middle" fill="#326A8C" fontFamily="Vazirmatn" fontSize="10">
-                اسکله و حوضچه کانتینری
-              </text>
-              <line x1="0" y1="88" x2="600" y2="88" stroke="#DCE1E6" strokeWidth="6" />
-              <line x1="300" y1="24" x2="300" y2="185" stroke="#DCE1E6" strokeWidth="6" />
-
-              <g onClick={() => onNavigate('live')} className="cursor-pointer">
-                <rect x="20" y="34" width="130" height="44" rx="3" fill="#FFF4DB" stroke="#B7791F" strokeWidth="1.5" />
-                <text x="85" y="53" textAnchor="middle" fill="#263442" fontFamily="Vazirmatn" fontSize="10" fontWeight="600">محوطه بارگیری A</text>
-                <text x="85" y="69" textAnchor="middle" fill="#7A4F10" fontFamily="Vazirmatn" fontSize="9">۲۱ خودرو • ۱۹ دقیقه انتظار</text>
-              </g>
-
-              <g onClick={() => onNavigate('live', { vehicleId: 'HOVA 5841' })} className="cursor-pointer">
-                <rect x="165" y="34" width="125" height="44" rx="3" fill="#FDECEC" stroke="#C62828" strokeWidth="1.5" />
-                <text x="227" y="53" textAnchor="middle" fill="#8E1B1B" fontFamily="Vazirmatn" fontSize="10" fontWeight="600">محوطه بارگیری B (پرتراکم)</text>
-                <text x="227" y="69" textAnchor="middle" fill="#8E1B1B" fontFamily="Vazirmatn" fontSize="9">۳۴ خودرو • ۲۸ دقیقه انتظار</text>
-              </g>
-
-              <g onClick={() => onNavigate('live')} className="cursor-pointer">
-                <rect x="315" y="34" width="130" height="44" rx="3" fill="#E8F5E9" stroke="#2E7D32" strokeWidth="1.5" />
-                <text x="380" y="53" textAnchor="middle" fill="#1B5E20" fontFamily="Vazirmatn" fontSize="10" fontWeight="600">محوطه تخلیه C</text>
-                <text x="380" y="69" textAnchor="middle" fill="#1B5E20" fontFamily="Vazirmatn" fontSize="9">۱۲ خودرو • ۸ دقیقه انتظار</text>
-              </g>
-
-              <g onClick={() => onNavigate('live')} className="cursor-pointer">
-                <rect x="460" y="34" width="120" height="44" rx="3" fill="#EAF2F7" stroke="#326A8C" strokeWidth="1.2" />
-                <text x="520" y="58" textAnchor="middle" fill="#192B3A" fontFamily="Vazirmatn" fontSize="10" fontWeight="600">دپوی کانتینر</text>
-              </g>
-
-              <rect x="20" y="102" width="110" height="40" rx="3" fill="#FFFFFF" stroke="#DCE1E6" />
-              <text x="75" y="125" textAnchor="middle" fill="#263442" fontFamily="Vazirmatn" fontSize="10">پارکینگ کشنده‌ها</text>
-              <rect x="145" y="102" width="110" height="40" rx="3" fill="#FFFFFF" stroke="#DCE1E6" />
-              <text x="200" y="125" textAnchor="middle" fill="#263442" fontFamily="Vazirmatn" fontSize="10">تعمیرگاه مرکزی (۱۲)</text>
-              <rect x="320" y="102" width="100" height="40" rx="3" fill="#FFFFFF" stroke="#DCE1E6" />
-              <text x="370" y="125" textAnchor="middle" fill="#263442" fontFamily="Vazirmatn" fontSize="10">جایگاه سوخت</text>
-              <rect x="435" y="102" width="145" height="40" rx="3" fill="#FDECEC" stroke="#C62828" strokeDasharray="4 2" />
-              <text x="507" y="125" textAnchor="middle" fill="#8E1B1B" fontFamily="Vazirmatn" fontSize="10">محدوده ممنوعه</text>
-
-              <rect x="240" y="152" width="120" height="24" rx="3" fill="#E8F5E9" stroke="#2E7D32" />
-              <text x="300" y="168" textAnchor="middle" fill="#1B5E20" fontFamily="Vazirmatn" fontSize="9">
-                دروازه ورود / خروج (۴ خودرو • ۳ دقیقه)
-              </text>
-            </svg>
+          <div className="p-widget grid grid-cols-2 sm:grid-cols-4 gap-sm">
+            {TERMINAL_ZONES.map((z) => {
+              const count = scopedVehicles.filter((v) => v.currentZoneId === z.id).length;
+              return (
+                <button
+                  key={z.id}
+                  type="button"
+                  onClick={() => onNavigate('live')}
+                  className="p-sm border border-border-divider rounded-sm bg-surface-secondary hover:bg-surface-hover text-right cursor-pointer"
+                >
+                  <div className="font-label text-label-sm text-text-primary truncate">{z.name}</div>
+                  <div className="font-headline text-headline-md text-primary-action mt-xs tabular-nums">
+                    {toPersianDigits(count)} خودرو
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </article>
 
-        {/* 5/12: Critical operational issues */}
         <article className="col-span-12 lg:col-span-5 bg-surface border border-border-standard rounded-sm overflow-hidden">
           <header className="flex items-center justify-between px-widget py-sm bg-surface-secondary border-b border-border-divider">
             <div className="flex items-center gap-toolbar">
               <AlertTriangle className="w-[16px] h-[16px] text-critical" aria-hidden="true" />
               <h2 className="font-headline text-headline-sm text-text-primary">
-                مسائل بحرانی عملیات
+                رویدادها و هشدارهای فنی فعال
               </h2>
             </div>
             <span className="font-label text-label-sm text-critical font-semibold tabular-nums">
@@ -953,109 +969,60 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             </span>
           </header>
           <div className="divide-y divide-border-divider">
-            <div className="p-sm flex items-center justify-between hover:bg-surface-hover">
-              <div>
-                <div className="font-label text-label-md text-text-primary">
-                  افت فشار روغن موتور (<span dir="ltr" className="font-code text-primary-action">HOVA 5841</span>)
-                </div>
-                <div className="font-label text-label-sm text-text-secondary">
-                  ثبت 0.8 bar — نیازمند بررسی فنی • افق چکاد
-                </div>
+            {filteredAlerts.length === 0 ? (
+              <div className="p-md text-center text-label-sm text-text-secondary">
+                هشدار ایمنی، امنیتی یا سلامت برقی فعالی در داده‌های کنونی ثبت نشده است.
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('vehicle360', { vehicleId: 'HOVA 5841' })}
-                className="px-sm py-xs rounded-sm border border-border-input font-label text-label-sm text-primary-action hover:bg-primary-light cursor-pointer shrink-0"
-              >
-                پرونده
-              </button>
-            </div>
-            <div className="p-sm flex items-center justify-between hover:bg-surface-hover">
-              <div>
-                <div className="font-label text-label-md text-text-primary">
-                  صف و تراکم شدید در محوطه بارگیری B
+            ) : (
+              filteredAlerts.slice(0, 4).map((al) => (
+                <div key={al.id} className="p-sm flex items-center justify-between hover:bg-surface-hover gap-sm">
+                  <div className="min-w-0">
+                    <div className="font-label text-label-md text-text-primary truncate">
+                      {al.title} (<span dir="ltr" className="font-code text-primary-action">{al.vehicleCode}</span>)
+                    </div>
+                    <div className="font-label text-label-sm text-text-secondary truncate">
+                      {al.description}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openLinkedVehicle(al.vehicleCode)}
+                    className="px-sm py-xs rounded-sm border border-border-input font-label text-label-sm text-primary-action hover:bg-primary-light cursor-pointer shrink-0"
+                  >
+                    بررسی
+                  </button>
                 </div>
-                <div className="font-label text-label-sm text-text-secondary">
-                  ۳۴ کشنده حاضر • متوسط انتظار ۲۸ دقیقه
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('live', { vehicleId: 'HOVA 5841' })}
-                className="px-sm py-xs rounded-sm border border-border-input font-label text-label-sm text-primary-action hover:bg-primary-light cursor-pointer shrink-0"
-              >
-                نقشه
-              </button>
-            </div>
-            <div className="p-sm flex items-center justify-between hover:bg-surface-hover">
-              <div>
-                <div className="font-label text-label-md text-text-primary">
-                  افزایش مصرف سوخت تخمینی درجا — پیمانکار نمونه
-                </div>
-                <div className="font-label text-label-sm text-text-secondary">
-                  ۲۲٪ بالاتر از میانگین ناوگان در شیفت روز
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate('vehicle360', { vehicleId: 'NEMOONEH 118', vehicleTab: 'fuel' })
-                }
-                className="px-sm py-xs rounded-sm border border-border-input font-label text-label-sm text-primary-action hover:bg-primary-light cursor-pointer shrink-0"
-              >
-                گزارش
-              </button>
-            </div>
-            <div className="p-sm flex items-center justify-between hover:bg-surface-hover">
-              <div>
-                <div className="font-label text-label-md text-text-primary">
-                  ۸ کشنده دارای سرویس دوره‌ای معوق (PM)
-                </div>
-                <div className="font-label text-label-sm text-text-secondary">
-                  از جمله HOVA 7529 و SHACMAN 203
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigate('vehicle360', { vehicleId: 'HOVA 7529', vehicleTab: 'maintenance' })
-                }
-                className="px-sm py-xs rounded-sm border border-border-input font-label text-label-sm text-primary-action hover:bg-primary-light cursor-pointer shrink-0"
-              >
-                برنامه PM
-              </button>
-            </div>
+              ))
+            )}
           </div>
         </article>
       </div>
       )}
 
-      {/* ROW 4: Cost structure analysis + Fuel consumption trend + Technical readiness trend */}
+      {/* ROW 4: Financial / Health / Maintenance Transparency */}
       {showRow4 && (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-md">
         <article className="bg-surface border border-border-standard rounded-sm overflow-hidden">
           <header className="px-widget py-sm bg-surface-secondary border-b border-border-divider flex items-center justify-between">
             <h2 className="font-headline text-headline-sm text-text-primary">
-              تحلیل ساختار هزینه (ماه جاری)
+              هزینه‌های واقعی نگهداری (PM)
             </h2>
-            <span className="font-label text-label-sm text-text-secondary">۸.۴ میلیارد تومان</span>
+            <span className="font-label text-label-sm text-text-secondary">
+              {formatPersianNumber(dynamicStats.totalPmCost)} تومان
+            </span>
           </header>
           <div className="p-widget space-y-xs font-body text-body-md">
             <div className="flex justify-between">
-              <span>کارکرد پیمانکاران</span>
-              <span className="font-label tabular-nums">۵.۲ م.ت (۶۱.۹٪)</span>
+              <span>تعداد برنامه‌های سرویس ثبت‌شده</span>
+              <span className="font-label tabular-nums">{toPersianDigits(dynamicStats.pmCount)} مورد</span>
             </div>
             <div className="flex justify-between">
-              <span>سوخت مصرفی واقعی</span>
-              <span className="font-label tabular-nums">۱.۶ م.ت (۱۹.۰٪)</span>
+              <span>سرویس‌های سررسید گذشته</span>
+              <span className="font-label tabular-nums text-critical">{toPersianDigits(dynamicStats.overduePm)} مورد</span>
             </div>
             <div className="flex justify-between">
-              <span>نگهداری و تعمیرات</span>
-              <span className="font-label tabular-nums">۸۲۰ م.ت (۹.۸٪)</span>
-            </div>
-            <div className="flex justify-between text-on-warning-container">
-              <span>هزینه تخمینی غیرمولد</span>
-              <span className="font-label tabular-nums">۷۸۰ م.ت (۹.۳٪)</span>
+              <span>سرویس‌های نزدیک سررسید</span>
+              <span className="font-label tabular-nums text-warning">{toPersianDigits(dynamicStats.dueSoonPm)} مورد</span>
             </div>
           </div>
         </article>
@@ -1063,40 +1030,26 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         <article className="bg-surface border border-border-standard rounded-sm overflow-hidden">
           <header className="px-widget py-sm bg-surface-secondary border-b border-border-divider flex items-center justify-between">
             <h2 className="font-headline text-headline-sm text-text-primary">
-              روند مصرف سوخت (۷ روزه)
+              مصرف سوخت و CANbus
             </h2>
-            <span className="font-label text-label-sm text-text-secondary">
-              امروز: {formatPersianNumber(fuelConsumption)} لیتر
-            </span>
+            <span className="font-label text-label-sm text-text-muted">غیرفعال</span>
           </header>
-          <div className="p-widget">
-            <svg viewBox="0 0 300 85" className="w-full h-[85px]" role="img" aria-label="روند مصرف سوخت">
-              <polyline fill="none" stroke="#326A8C" strokeWidth="2" points="20,45 65,38 110,42 155,30 200,34 245,28 285,32" />
-              <polyline fill="none" stroke="#7955A8" strokeWidth="1.5" strokeDasharray="3 2" points="20,68 65,65 110,67 155,62 200,64 245,60 285,63" />
-              <text x="20" y="80" fill="#556270" fontSize="9" fontFamily="Vazirmatn">شنبه</text>
-              <text x="155" y="80" fill="#556270" fontSize="9" fontFamily="Vazirmatn">سه‌شنبه</text>
-              <text x="275" y="80" fill="#556270" fontSize="9" fontFamily="Vazirmatn">امروز</text>
-            </svg>
+          <div className="p-widget font-body text-body-md text-text-secondary">
+            سنسورهای سطح سوخت، مصرف لحظه‌ای و دمای آب موتور از طریق RADPOO ارائه یا تایید نشده‌اند و ارقام تخمینی تولید نمی‌شوند.
           </div>
         </article>
 
         <article className="bg-surface border border-border-standard rounded-sm overflow-hidden">
           <header className="px-widget py-sm bg-surface-secondary border-b border-border-divider flex items-center justify-between">
             <h2 className="font-headline text-headline-sm text-text-primary">
-              روند آمادگی فنی ناوگان
+              آمادگی فنی ناوگان
             </h2>
             <span className="font-label text-label-sm text-success">
-              ۹۲.۰٪ ({formatPersianNumber(readyCount)} دستگاه)
+              {toPersianDigits(dynamicStats.readyPct)}٪ ({formatPersianNumber(dynamicStats.ready)} دستگاه)
             </span>
           </header>
-          <div className="p-widget">
-            <svg viewBox="0 0 300 85" className="w-full h-[85px]" role="img" aria-label="روند آمادگی فنی">
-              <line x1="15" y1="25" x2="285" y2="25" stroke="#8B95A1" strokeDasharray="3 3" strokeWidth="1" />
-              <polyline fill="none" stroke="#2E7D32" strokeWidth="2" points="20,42 65,39 110,37 155,35 200,34 245,31 285,29" />
-              <text x="20" y="80" fill="#556270" fontSize="9" fontFamily="Vazirmatn">۹۰.۲٪</text>
-              <text x="155" y="80" fill="#556270" fontSize="9" fontFamily="Vazirmatn">۹۱.۴٪</text>
-              <text x="270" y="80" fill="#2E7D32" fontSize="9" fontFamily="Vazirmatn">۹۲.۰٪</text>
-            </svg>
+          <div className="p-widget font-body text-body-md text-text-secondary">
+            وضعیت آمادگی بر اساس برچسب‌های فنی واقعی ثبت‌شده برای هر خودرو در نشست جاری محاسبه می‌شود.
           </div>
         </article>
       </div>
@@ -1235,9 +1188,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            if (row.id === 'ALT-103') {
-                              onNavigate('live', { vehicleId: 'HOVA 5841' });
-                            } else if (isVehicleCode) {
+                            if (isVehicleCode) {
                               openLinkedVehicle(row.vehicleCode);
                             } else {
                               onNavigate('live');
@@ -1245,15 +1196,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                           }}
                           className="font-label text-label-sm text-primary-action hover:underline cursor-pointer whitespace-nowrap"
                         >
-                          {row.id === 'ALT-101'
-                            ? 'مشاهده پرونده'
-                            : row.id === 'ALT-103'
-                            ? 'مشاهده نقشه'
-                            : row.id === 'ALT-104'
-                            ? 'گزارش سوخت'
-                            : row.id === 'ALT-105'
-                            ? 'ثبت سرویس'
-                            : 'بررسی مورد'}
+                          {isVehicleCode ? 'مشاهده پرونده' : 'بررسی مورد'}
                         </button>
                       </td>
                     )}

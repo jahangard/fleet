@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronUp,
   Crosshair,
+  FileSpreadsheet,
   Gauge,
   Layers,
   Map as MapIcon,
@@ -25,7 +26,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  CONTRACTOR_GROUPS,
   TERMINAL_ZONES,
   toPersianDigits,
 } from '../data/fleetData';
@@ -38,6 +38,7 @@ import {
   Vehicle,
   VehicleStatus,
 } from '../types/fleet';
+import type { SanitizedRadpooStatePayload } from '../types/radpoo';
 import {
   ShahidRajaee2DMap,
   ShahidRajaeeMapHandle,
@@ -62,6 +63,7 @@ interface LiveFleetControlProps {
   onRefresh: () => void;
   onNotify: (msg: string) => void;
   lastRefreshTime: string;
+  radpooState?: SanitizedRadpooStatePayload | null;
 }
 
 type RightPanelTab = 'vehicles' | 'events' | 'zones' | 'history';
@@ -82,6 +84,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
   onRefresh,
   onNotify,
   lastRefreshTime,
+  radpooState,
 }) => {
   const [statusFilter, setStatusFilter] = useState<VehicleStatus | 'all' | 'critical'>(
     initialStatusFilter
@@ -96,6 +99,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
   const [selectAllChecked, setSelectAllChecked] = useState(true);
   const [hiddenVehicles, setHiddenVehicles] = useState<Record<string, boolean>>({});
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
+    'radpoo-fleet': true,
     jediyat: true,
     ofogh: true,
     peyvand: true,
@@ -249,13 +253,55 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
     }
   };
 
+  const statusCounts = useMemo(() => {
+    const counts = {
+      all: vehicles.length,
+      moving: 0,
+      stopped: 0,
+      idling: 0,
+      offline: 0,
+      unknown: 0,
+      critical: 0,
+    };
+    for (const v of vehicles) {
+      counts[v.status] += 1;
+      if (v.hasCriticalAlert) counts.critical += 1;
+    }
+    return counts;
+  }, [vehicles]);
+
+  const dynamicGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      { id: string; name: string; totalCount: number; movingCount: number }
+    >();
+    for (const v of vehicles) {
+      let g = map.get(v.contractorId);
+      if (!g) {
+        g = {
+          id: v.contractorId,
+          name: v.contractorName,
+          totalCount: 0,
+          movingCount: 0,
+        };
+        map.set(v.contractorId, g);
+      }
+      g.totalCount += 1;
+      if (v.status === 'moving') g.movingCount += 1;
+    }
+    return Array.from(map.values());
+  }, [vehicles]);
+
   const handleFollowMovingVehicle = () => {
     const movingList = visibleMapVehicles.filter((v) => v.status === 'moving');
-    if (movingList.length === 0) return;
     const target =
-      selectedVehicle.status === 'moving'
+      selectedVehicle && selectedVehicle.lat !== null && selectedVehicle.lng !== null
         ? selectedVehicle
-        : movingList[0];
+        : movingList[0] ?? visibleMapVehicles.find((v) => v.lat !== null && v.lng !== null);
+    if (!target) {
+      onNotify('خودرویی با مختصات GPS معتبر برای دنبال کردن یافت نشد.');
+      return;
+    }
     onSelectVehicle(target.id);
     setTrackingScope('follow');
     setPopupOpen(true);
@@ -291,27 +337,27 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
               }
               className="h-[30px] px-sm rounded-sm border border-border-input bg-surface font-label text-label-md text-text-primary focus:border-border-focus focus:outline-none"
             >
-              <option value="all">همه وضعیت‌ها (۳۰۰)</option>
-              <option value="moving">در حال حرکت (۱۸۶)</option>
-              <option value="stopped">متوقف (۶۴)</option>
-              <option value="idling">کارکرد درجا (۲۸)</option>
-              <option value="offline">آفلاین (۱۴)</option>
-              <option value="critical">هشدار بحرانی (۸)</option>
+              <option value="all">همه وضعیت‌ها ({toPersianDigits(statusCounts.all)})</option>
+              <option value="moving">در حال حرکت ({toPersianDigits(statusCounts.moving)})</option>
+              <option value="stopped">متوقف ({toPersianDigits(statusCounts.stopped)})</option>
+              <option value="idling">کارکرد درجا ({toPersianDigits(statusCounts.idling)})</option>
+              <option value="offline">آفلاین ({toPersianDigits(statusCounts.offline)})</option>
+              <option value="unknown">نامشخص ({toPersianDigits(statusCounts.unknown)})</option>
+              <option value="critical">هشدار بحرانی ({toPersianDigits(statusCounts.critical)})</option>
             </select>
 
             <select
-              aria-label="انتخاب پیمانکار"
+              aria-label="انتخاب گروه ناوگان"
               value={contractorFilter}
               onChange={(e) => setContractorFilter(e.target.value)}
               className="h-[30px] px-sm rounded-sm border border-border-input bg-surface font-label text-label-md text-text-primary focus:border-border-focus focus:outline-none"
             >
-              <option value="all">همه پیمانکاران</option>
-              <option value="jediyat">جدیت کار بندر (۴۵)</option>
-              <option value="ofogh">افق چکاد (۸۰)</option>
-              <option value="peyvand">پیوند نیرو (۹۰)</option>
-              <option value="sina">سینا (۶۰)</option>
-              <option value="nemooneh">پیمانکار نمونه (۴۰)</option>
-              <option value="owned">ناوگان ملکی (۳۰)</option>
+              <option value="all">همه گروه‌های ناوگان ({toPersianDigits(vehicles.length)})</option>
+              {dynamicGroups.map((grp) => (
+                <option key={grp.id} value={grp.id}>
+                  {grp.name} ({toPersianDigits(grp.totalCount)})
+                </option>
+              ))}
             </select>
 
             <button
@@ -503,6 +549,18 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
 
             <button
               type="button"
+              onClick={() =>
+                onNavigate('reports', { navId: 'mod:reports' })
+              }
+              title="گزارش‌گیری پیشرفته و خروجی اکسل ترددها"
+              className="h-[30px] px-sm rounded-sm bg-surface text-text-primary border border-border-input hover:bg-surface-hover flex items-center gap-xs font-label text-label-md cursor-pointer whitespace-nowrap"
+            >
+              <FileSpreadsheet className="w-[14px] h-[14px] text-success" aria-hidden="true" />
+              <span>گزارش و اکسل</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 onRefresh();
                 onNotify('موقعیت زنده ناوگان در اسکله شهید رجایی به‌روزرسانی شد.');
@@ -615,7 +673,24 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                 </div>
 
                 <div className="flex-1 overflow-y-auto divide-y divide-border-divider">
-                  {CONTRACTOR_GROUPS.map((group) => {
+                  {dynamicGroups.length === 0 ? (
+                    <div className="p-md text-center space-y-sm">
+                      <div className="font-label text-label-md text-text-primary">
+                        خودرویی در فهرست فعلی بارگذاری نشده است
+                      </div>
+                      <p className="font-body text-label-sm text-text-secondary">
+                        برای دریافت ناوگان مجاز از RADPOO یا بارگذاری اسنپ‌شات JSON معتبر اقدام کنید.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('radpoo', { navId: 'mod:radpoo' })}
+                        className="h-[28px] px-sm rounded-sm bg-primary-action text-on-primary-action font-label text-label-sm cursor-pointer"
+                      >
+                        بازکردن اتصال RADPOO
+                      </button>
+                    </div>
+                  ) : (
+                  dynamicGroups.map((group) => {
                     const groupVehicles = filteredVehicles.filter(
                       (v) => v.contractorId === group.id
                     );
@@ -626,7 +701,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                       return null;
                     }
                     const isExpanded =
-                      expandedGroups[group.id] ||
+                      expandedGroups[group.id] !== false ||
                       (groupVehicles.length > 0 &&
                         (panelSearch !== '' || statusFilter !== 'all'));
 
@@ -660,7 +735,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                               </div>
                             ) : (
                               groupVehicles.map((v) => {
-                                const isSelected = v.id === selectedVehicle.id;
+                                const isSelected = selectedVehicle ? v.id === selectedVehicle.id : false;
                                 const dotColor =
                                   v.status === 'moving'
                                     ? 'bg-success'
@@ -768,7 +843,8 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                         )}
                       </div>
                     );
-                  })}
+                  })
+                  )}
                 </div>
               </div>
             )}
@@ -844,43 +920,50 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
               </div>
             )}
 
-            {/* Tab 4: History */}
+            {/* Tab 4: History / Provider Verification */}
             {rightTab === 'history' && (
-              <div className="flex-1 overflow-y-auto divide-y divide-border-divider">
-                {[
-                  { time: '14:18', code: 'HOVA 5841', event: 'هشدار افت فشار روغن در محوطه بارگیری B' },
-                  { time: '14:04', code: 'SHACMAN 5393', event: 'تجاوز از سرعت مجاز در محوطه A (31 km/h)' },
-                  { time: '13:55', code: 'HOVA 5841', event: 'ورود به محوطه بارگیری B و توقف در صف' },
-                  { time: '13:12', code: 'HOVA 7529', event: 'تخلیه کانتینر در اسکله فاز ۱ و حرکت به مسیر اصلی' },
-                  { time: '11:12', code: 'TRUCK 5994', event: 'پذیرش در تعمیرگاه مرکزی و قطع تغذیه ردیاب' },
-                ].map((h, i) => (
+              <div className="flex-1 flex flex-col min-h-0">
+                <div className="p-sm border-b border-border-divider bg-surface-secondary space-y-xs">
                   <button
-                    key={i}
                     type="button"
-                    onClick={() => {
-                      const v = vehicles.find((item) => item.code === h.code);
-                      if (v) {
-                        onSelectVehicle(v.id);
-                        setShowRoute(true);
-                        setTrackingScope('follow');
-                        setPopupOpen(true);
-                      }
-                    }}
-                    className="w-full text-right p-sm hover:bg-surface-hover cursor-pointer block"
+                    onClick={() => onNavigate('reports', { navId: 'mod:reports' })}
+                    className="w-full h-[30px] px-sm rounded-sm bg-success text-on-success hover:opacity-95 flex items-center justify-center gap-xs font-label text-label-sm cursor-pointer"
                   >
-                    <div className="flex items-center justify-between">
-                      <span dir="ltr" className="font-code text-code-sm text-primary-action">
-                        {h.code}
-                      </span>
-                      <span dir="ltr" className="font-code text-code-xs text-text-secondary">
-                        {h.time}
-                      </span>
-                    </div>
-                    <div className="font-body text-label-sm text-text-secondary mt-xs">
-                      {h.event}
-                    </div>
+                    <FileSpreadsheet className="w-[14px] h-[14px]" aria-hidden="true" />
+                    <span>گزارش پیشرفته و خروجی اکسل (.xlsx)</span>
                   </button>
-                ))}
+                  <div className="font-body text-[11px] text-text-secondary">
+                    وضعیت تاریخچه (OBJECT_GET_MESSAGES):{' '}
+                    <span className="font-medium text-text-primary">
+                      {radpooState?.historyStatus.kpisEnabled
+                        ? 'داده تاریخی تاییدشده'
+                        : 'شاخص‌های تاریخی غیرفعال (تست‌نشده یا بدون رکورد)'}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex-1 overflow-y-auto divide-y divide-border-divider">
+                  {(radpooState?.apiTestLog ?? []).length === 0 ? (
+                    <div className="p-md text-label-sm text-text-muted text-center">
+                      لاگ درخواست تاریخی ثبت نشده است.
+                    </div>
+                  ) : (
+                    (radpooState?.apiTestLog ?? []).slice(0, 8).map((entry) => (
+                      <div key={entry.id} className="p-sm space-y-[2px]">
+                        <div className="flex items-center justify-between">
+                          <span dir="ltr" className="font-code text-code-xs text-primary-action font-medium">
+                            {entry.command}
+                          </span>
+                          <span dir="ltr" className="font-code text-[10px] text-text-muted">
+                            {entry.timestamp.slice(0, 16).replace('T', ' ')}
+                          </span>
+                        </div>
+                        <div className="font-body text-label-sm text-text-secondary">
+                          {entry.note}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             )}
           </section>
@@ -958,7 +1041,7 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                   <span className="text-text-secondary">
                     دنبال کردن{' '}
                     <strong dir="ltr" className="font-code text-primary-action">
-                      {selectedVehicle.code}
+                      {selectedVehicle?.code ?? '—'}
                     </strong>
                   </span>
                 )}
@@ -972,6 +1055,36 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                   <span>خروج مسیر / خطا</span>
                 </span>
               </div>
+
+              {(vehicles.length === 0 ||
+                radpooState?.isHistoricalSnapshot ||
+                radpooState?.connectionMode === 'connectivity_error' ||
+                radpooState?.connectionMode === 'not_configured') && (
+                <div className="absolute bottom-sm right-1/2 translate-x-1/2 z-[450] bg-surface/95 border border-border-standard rounded-sm px-md py-xs shadow-sm flex flex-wrap items-center gap-sm font-label text-label-sm">
+                  <span
+                    className={
+                      radpooState?.isHistoricalSnapshot
+                        ? 'text-warning font-medium'
+                        : radpooState?.connectionMode === 'connectivity_error'
+                        ? 'text-critical font-medium'
+                        : 'text-text-primary'
+                    }
+                  >
+                    {radpooState?.isHistoricalSnapshot
+                      ? 'توجه: نقشه در حال نمایش اسنپ‌شات تاریخی (غیرزنده) است'
+                      : vehicles.length === 0
+                      ? 'ناوگان واقعی RADPOO هنوز همگام‌سازی نشده یا کلید API در سرور تنظیم نشده است'
+                      : `وضعیت اتصال RADPOO: ${radpooState?.dataSourceLabel}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('radpoo', { navId: 'mod:radpoo' })}
+                    className="px-sm py-[2px] rounded-sm bg-primary-action text-on-primary-action hover:bg-primary-hover cursor-pointer"
+                  >
+                    مدیریت اتصال / بارگذاری JSON
+                  </button>
+                </div>
+              )}
 
               {/* Clean Floating Zoom & Fit Controls (Top Left) */}
               <div className="absolute top-sm left-sm flex flex-col gap-xs z-[450]">
@@ -1166,14 +1279,14 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
               <div className="flex items-center justify-between px-sm bg-surface-secondary border-b border-border-standard h-[36px] shrink-0">
                 <div role="tablist" className="flex items-center gap-xs overflow-x-auto">
                   {[
-                    { id: 'engine' as TelemetryTab, label: 'موتور و سنسورها' },
-                    { id: 'fuel' as TelemetryTab, label: 'سوخت' },
-                    { id: 'gps' as TelemetryTab, label: 'GPS' },
+                    { id: 'engine' as TelemetryTab, label: 'برق و سلامت ردیاب' },
+                    { id: 'fuel' as TelemetryTab, label: 'سوخت (غیرفعال)' },
+                    { id: 'gps' as TelemetryTab, label: 'GPS و دقت' },
                     {
                       id: 'alerts' as TelemetryTab,
-                      label: `هشدارها (${toPersianDigits(selectedVehicle.alertCount)})`,
+                      label: `هشدارها (${toPersianDigits(selectedVehicle?.alertCount ?? 0)})`,
                     },
-                    { id: 'history' as TelemetryTab, label: 'تاریخچه' },
+                    { id: 'history' as TelemetryTab, label: 'تاریخچه و تازگی' },
                   ].map((tab) => (
                     <button
                       key={tab.id}
@@ -1195,9 +1308,9 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                 </div>
                 <div className="flex items-center gap-sm font-label text-label-sm text-text-secondary shrink-0">
                   <span>
-                    کشنده:{' '}
+                    خودرو:{' '}
                     <strong dir="ltr" className="font-code text-primary">
-                      {selectedVehicle.code}
+                      {selectedVehicle?.code ?? 'انتخاب‌نشده'}
                     </strong>
                   </span>
                   <button
@@ -1217,133 +1330,132 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
 
               {!telemetryCollapsed && (
                 <div className="flex-1 overflow-y-auto p-sm">
-                  {telemetryTab === 'engine' && (
-                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-sm">
+                  {!selectedVehicle ? (
+                    <div className="p-sm text-label-sm text-text-secondary">
+                      خودرویی انتخاب نشده است. برای مشاهده تله‌متری، از پنل اتصال RADPOO داده‌های واقعی را همگام‌سازی کنید.
+                    </div>
+                  ) : telemetryTab === 'engine' ? (
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-sm">
                       <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
                         <div className="font-label text-label-sm text-text-secondary">
-                          فشار روغن موتور
+                          ولتاژ خارجی (io66)
                         </div>
-                        <div
-                          dir="ltr"
-                          className={`font-code text-headline-sm font-semibold mt-xs ${
-                            selectedVehicle.telemetry.oilPressureBar > 0 &&
-                            selectedVehicle.telemetry.oilPressureBar < 1.5
-                              ? 'text-critical'
-                              : 'text-text-primary'
-                          }`}
-                        >
-                          {selectedVehicle.telemetry.oilPressureBar} bar
+                        <div dir="ltr" className="font-code text-headline-sm font-semibold text-text-primary mt-xs">
+                          {selectedVehicle.radpoo?.electrical.externalVoltage.value !== null &&
+                          selectedVehicle.radpoo?.electrical.externalVoltage.value !== undefined
+                            ? `${selectedVehicle.radpoo.electrical.externalVoltage.value} ${selectedVehicle.radpoo.electrical.externalVoltage.unit ?? 'raw'}`
+                            : 'ناموجود'}
                         </div>
                       </div>
 
                       <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
                         <div className="font-label text-label-sm text-text-secondary">
-                          حرارت آب موتور
+                          باتری داخلی ردیاب (io113)
                         </div>
                         <div dir="ltr" className="font-code text-headline-sm text-text-primary font-semibold mt-xs">
-                          {selectedVehicle.telemetry.coolantTempC} °C
+                          {selectedVehicle.radpoo?.electrical.trackerBatteryPct.value !== null &&
+                          selectedVehicle.radpoo?.electrical.trackerBatteryPct.value !== undefined
+                            ? `${selectedVehicle.radpoo.electrical.trackerBatteryPct.value}٪`
+                            : 'ناموجود'}
                         </div>
                       </div>
 
                       <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
                         <div className="font-label text-label-sm text-text-secondary">
-                          دمای گیربکس
+                          ولتاژ باتری ردیاب (io67)
                         </div>
                         <div dir="ltr" className="font-code text-headline-sm text-text-primary font-semibold mt-xs">
-                          {selectedVehicle.telemetry.transmissionOilTempC} °C
-                        </div>
-                      </div>
-
-                      <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
-                        <div className="font-label text-label-sm text-text-secondary">دور موتور</div>
-                        <div dir="ltr" className="font-code text-headline-sm text-text-primary font-semibold mt-xs">
-                          {selectedVehicle.telemetry.rpm} RPM
+                          {selectedVehicle.radpoo?.electrical.internalBatteryVoltage.value !== null &&
+                          selectedVehicle.radpoo?.electrical.internalBatteryVoltage.value !== undefined
+                            ? `${selectedVehicle.radpoo.electrical.internalBatteryVoltage.value} ${selectedVehicle.radpoo.electrical.internalBatteryVoltage.unit ?? 'raw'}`
+                            : 'ناموجود'}
                         </div>
                       </div>
 
                       <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
                         <div className="font-label text-label-sm text-text-secondary">
-                          سوخت مخزن
+                          سوئیچ / احتراق (io239)
                         </div>
-                        <div dir="ltr" className="font-code text-headline-sm text-text-primary font-semibold mt-xs">
-                          {selectedVehicle.telemetry.fuelLevelLiters} L
+                        <div className="font-label text-label-md text-text-primary font-semibold mt-xs">
+                          {selectedVehicle.radpoo?.electrical.ignition.value === 1
+                            ? 'روشن (اثبات روشن‌بودن موتور نیست)'
+                            : selectedVehicle.radpoo?.electrical.ignition.value === 0
+                            ? 'خاموش'
+                            : 'ناموجود'}
                         </div>
                       </div>
 
                       <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
                         <div className="font-label text-label-sm text-text-secondary">
-                          مسافت امروز
+                          کیلومترشمار / کارکرد
                         </div>
-                        <div dir="ltr" className="font-code text-headline-sm text-text-primary font-semibold mt-xs">
-                          {selectedVehicle.telemetry.todayDistanceKm.toFixed(1)} km
+                        <div dir="ltr" className="font-code text-code-sm text-text-primary font-semibold mt-xs">
+                          {selectedVehicle.telemetry.odometerKm !== null
+                            ? `${selectedVehicle.telemetry.odometerKm} km`
+                            : selectedVehicle.radpoo?.odometerRaw !== null &&
+                              selectedVehicle.radpoo?.odometerRaw !== undefined
+                            ? `${selectedVehicle.radpoo.odometerRaw} (واحد تاییدنشده)`
+                            : 'ناموجود'}
+                        </div>
+                      </div>
+
+                      <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
+                        <div className="font-label text-label-sm text-text-secondary">
+                          دور موتور / حرارت / روغن CANbus
+                        </div>
+                        <div className="font-label text-label-sm text-text-muted mt-xs">
+                          غیرفعال (عدم ارائه از RADPOO)
                         </div>
                       </div>
                     </div>
-                  )}
-
-                  {telemetryTab === 'fuel' && (
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-sm">
-                      <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
-                        <div className="text-text-secondary text-label-sm">مصرف سوخت امروز</div>
-                        <div className="font-headline text-headline-md mt-xs tabular-nums">
-                          {toPersianDigits(selectedVehicle.fuelConsumedTodayLiters)} لیتر
-                        </div>
+                  ) : telemetryTab === 'fuel' ? (
+                    <div className="p-sm border border-warning/40 bg-warning-container/40 rounded-sm text-label-sm text-on-warning-container space-y-1">
+                      <div className="font-label font-medium">
+                        پایش سطح و مصرف سوخت غیرفعال است
                       </div>
-                      <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
-                        <div className="text-text-secondary text-label-sm">مصرف درجا</div>
-                        <div className="font-headline text-headline-md text-on-idling-container mt-xs tabular-nums">
-                          {toPersianDigits(selectedVehicle.idleFuelTodayLiters)} لیتر
-                        </div>
-                      </div>
-                      <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
-                        <div className="text-text-secondary text-label-sm">ظرفیت مخزن</div>
-                        <div className="font-headline text-headline-md mt-xs tabular-nums">
-                          {toPersianDigits(selectedVehicle.telemetry.fuelCapacityLiters)} لیتر
-                        </div>
-                      </div>
-                      <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
-                        <div className="text-text-secondary text-label-sm">فشار ریل سوخت</div>
-                        <div dir="ltr" className="font-code text-headline-md mt-xs">
-                          {selectedVehicle.telemetry.fuelRailPressureBar.toLocaleString()} bar
-                        </div>
-                      </div>
+                      <p className="font-body">
+                        سنسورهای سطح سوخت، مصرف لحظه‌ای و فشار ریل سوخت (CANbus/FMS) در سرویس RADPOO ارائه یا تایید نشده‌اند. پارامتر io113 مربوط به باتری داخلی ردیاب است و نه سوخت خودرو.
+                      </p>
                     </div>
-                  )}
-
-                  {telemetryTab === 'gps' && (
+                  ) : telemetryTab === 'gps' ? (
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-sm">
                       <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
                         <div className="text-text-secondary text-label-sm">مختصات GPS</div>
                         <div dir="ltr" className="font-code text-code-sm mt-xs">
-                          {selectedVehicle.lat.toFixed(5)}, {selectedVehicle.lng.toFixed(5)}
+                          {selectedVehicle.lat !== null && selectedVehicle.lng !== null
+                            ? `${selectedVehicle.lat.toFixed(5)}, ${selectedVehicle.lng.toFixed(5)}`
+                            : 'بدون مختصات معتبر'}
                         </div>
                       </div>
                       <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
-                        <div className="text-text-secondary text-label-sm">جهت حرکت</div>
+                        <div className="text-text-secondary text-label-sm">PDOP / HDOP</div>
                         <div dir="ltr" className="font-code text-code-sm mt-xs">
-                          {selectedVehicle.headingDeg}°
+                          {selectedVehicle.radpoo?.electrical.pdop.value ?? '—'} /{' '}
+                          {selectedVehicle.radpoo?.electrical.hdop.value ?? '—'}
                         </div>
                       </div>
                       <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
-                        <div className="text-text-secondary text-label-sm">ماهواره‌ها</div>
+                        <div className="text-text-secondary text-label-sm">وضعیت GNSS (io69)</div>
                         <div className="font-headline text-headline-md mt-xs tabular-nums">
-                          {toPersianDigits(selectedVehicle.telemetry.satellites)} ماهواره
+                          {selectedVehicle.telemetry.satellites !== null
+                            ? toPersianDigits(selectedVehicle.telemetry.satellites)
+                            : 'ناموجود'}
                         </div>
                       </div>
                       <div className="p-sm border border-border-divider rounded-sm bg-surface-secondary">
-                        <div className="text-text-secondary text-label-sm">سیگنال</div>
+                        <div className="text-text-secondary text-label-sm">سیگنال GSM (io21)</div>
                         <div className="font-headline text-headline-md mt-xs tabular-nums">
-                          {toPersianDigits(selectedVehicle.telemetry.signalStrengthPct)}٪
+                          {selectedVehicle.telemetry.signalStrengthPct !== null
+                            ? toPersianDigits(selectedVehicle.telemetry.signalStrengthPct)
+                            : 'ناموجود'}
                         </div>
                       </div>
                     </div>
-                  )}
-
-                  {telemetryTab === 'alerts' && (
+                  ) : telemetryTab === 'alerts' ? (
                     <div className="space-y-xs">
                       {alerts.filter((a) => a.vehicleCode === selectedVehicle.code).length === 0 ? (
                         <div className="p-sm text-text-secondary">
-                          هشدار فعالی برای این کشنده ثبت نشده است.
+                          هشدار فعالی برای این خودرو ثبت نشده است.
                         </div>
                       ) : (
                         alerts
@@ -1364,19 +1476,20 @@ export const LiveFleetControl: React.FC<LiveFleetControlProps> = ({
                           ))
                       )}
                     </div>
-                  )}
-
-                  {telemetryTab === 'history' && (
-                    <div className="flex flex-wrap gap-sm">
-                      {selectedVehicle.timeline.map((seg, i) => (
-                        <div
-                          key={i}
-                          className="px-sm py-xs border border-border-divider rounded-sm bg-surface-secondary text-label-sm"
-                        >
-                          <span className="font-label">{seg.label}</span> •{' '}
-                          <span className="text-text-secondary">{seg.timeRange}</span>
-                        </div>
-                      ))}
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-md text-label-sm">
+                      <div>
+                        <span className="text-text-secondary">منبع داده: </span>
+                        <span className="font-medium">{selectedVehicle.radpoo?.dataSourceLabel ?? 'RADPOO'}</span>
+                      </div>
+                      <div>
+                        <span className="text-text-secondary">مهر زمانی ردیاب: </span>
+                        <span dir="ltr" className="font-code">{selectedVehicle.lastUpdateDateTime}</span>
+                      </div>
+                      <div>
+                        <span className="text-text-secondary">وضعیت تاریخچه: </span>
+                        <span>{radpooState?.historyStatus.lastMessage ?? 'آزمایش‌نشده'}</span>
+                      </div>
                     </div>
                   )}
                 </div>
