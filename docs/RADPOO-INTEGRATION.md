@@ -38,3 +38,6 @@ Open the RADPOO Integration Hub → API request/response monitor. This records a
 
 ## Compact rendering optimization
 - Instance matrices and bounds are updated on data, selection, projected-scale or quality changes and during bounded 500 ms interpolation of validated live messages; idle frames do not rewrite all matrices. Historical snapshots and invalid gaps snap without synthetic travel. This reduces redundant work; actual 300-vehicle FPS remains unmeasured.
+
+## Bundled model asset
+`public/models/fleet/generic-terminal-tractor.glb` is an original, generic low-poly vehicle generated using `node scripts/generate-generic-tractor.mjs`. It is not a third-party branded vehicle or measured physical asset. Vehicle Inspector loads it via GLTFLoader with the existing procedural fallback. The compact fleet keeps GPU-instanced shared primitive geometry for efficiency. No external model requests or extra dependency are required. Real make/model assets, registration mappings and visual validation remain future work.
